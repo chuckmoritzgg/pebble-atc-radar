@@ -4,7 +4,7 @@
 //  * Weather from the Pebble app's weather plugin (Open-Meteo on old apps).
 //  * Nearest aerodrome with an ICAO code, and its runways and rivers, from
 //    OpenStreetMap; looked up again only when the phone has moved.
-var Clay = require('pebble-clay');
+var Clay = require('@rebble/clay');
 var clayConfig = require('./config');
 var airport = require('./airport');
 var phoneLocation = require('./location');
