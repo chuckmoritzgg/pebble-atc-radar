@@ -22,7 +22,7 @@ void hud_draw_header(GContext *ctx) {
   graphics_draw_text(ctx, map_icao(), fonts_get_system_font(FONT_KEY_BITHAM_30_BLACK),
                      GRect(0, -2, SCR_W, 24), GTextOverflowModeFill, GTextAlignmentCenter, NULL);
 
-  char ltime[6], ldate[16];
+  char ltime[12], ldate[16];
   if (clock_is_24h_style()) {
     snprintf(ltime, sizeof(ltime), "%02d:%02d", g_state.now.tm_hour, g_state.now.tm_min);
   } else {
@@ -49,7 +49,7 @@ static void draw_corner_status(GContext *ctx) {
 static void draw_utc(GContext *ctx, GFont f9) {
   time_t now_utc = time(NULL);
   struct tm *utc_tm = gmtime(&now_utc);
-  char utime[6];
+  char utime[12];
   if (utc_tm) snprintf(utime, sizeof(utime), "%02d:%02d", utc_tm->tm_hour, utc_tm->tm_min);
   else        snprintf(utime, sizeof(utime), "--:--");
   GFont f20 = fonts_get_system_font(FONT_KEY_LECO_20_BOLD_NUMBERS);
@@ -88,11 +88,11 @@ void hud_draw_status(GContext *ctx) {
   else
     snprintf(stepbuf, sizeof(stepbuf), "%d", g_state.steps);
 
-  char hrbuf[8];
+  char hrbuf[12];
   if (g_state.hr > 0) snprintf(hrbuf, sizeof(hrbuf), "%d", g_state.hr);
   else                snprintf(hrbuf, sizeof(hrbuf), "--");
 
-  char wxbuf[24];
+  char wxbuf[32];
   if (g_state.wx_valid) snprintf(wxbuf, sizeof(wxbuf), "%dC %s", g_state.temp_c, g_state.conditions);
   else                  snprintf(wxbuf, sizeof(wxbuf), "%s", g_state.conditions);
 

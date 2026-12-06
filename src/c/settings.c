@@ -10,7 +10,8 @@
 #define PERSIST_KEY_WX_CITY     22
 
 static void sanitize(void) {
-  if (g_state.sweep_mode < SWEEP_ALWAYS || g_state.sweep_mode > SWEEP_NEVER) g_state.sweep_mode = SWEEP_ON_FLICK;
+  int mode = (int)g_state.sweep_mode;   // may hold any stored or sent value
+  if (mode < SWEEP_ALWAYS || mode > SWEEP_NEVER) g_state.sweep_mode = SWEEP_ON_FLICK;
   if (g_state.target_ttl < 2 || g_state.target_ttl > 20) g_state.target_ttl = DEFAULT_TARGET_TTL;
   if (g_state.steps_goal <= 0) g_state.steps_goal = DEFAULT_STEPS_GOAL;
 }
