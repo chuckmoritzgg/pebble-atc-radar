@@ -222,6 +222,46 @@ test('rivers far out stay inside int16 (no edge lines at 40 NM)', function() {
   }
 });
 
+test('traffic: adsb.fi first, a 429 pauses it, adsb.lol fills in, errors named', function() {
+  var Module = require('module'), orig = Module._load;
+  var keys = { TRAFFIC: 7, AIRPORT_STATUS: 5 };
+  Module._load = function(req) { if (req === 'message_keys') return keys; return orig.apply(this, arguments); };
+  delete require.cache[require.resolve(path.join(__dirname, '../src/pkjs/messaging.js'))];
+  delete require.cache[require.resolve(path.join(__dirname, '../src/pkjs/traffic.js'))];
+  var traffic = require(path.join(__dirname, '../src/pkjs/traffic.js'));
+  Module._load = orig;
+  var sent = [], urls = [], lolOk = true, now = 1e12;
+  var realNow = Date.now; Date.now = function() { return now; };
+  global.setTimeout = function() { return 0; }; global.clearTimeout = function() {};
+  global.Pebble = { sendAppMessage: function(d, ok) { sent.push(d); ok(); } };
+  global.XMLHttpRequest = function() {};
+  XMLHttpRequest.prototype.open = function(m, url) { this.url = url; };
+  XMLHttpRequest.prototype.getResponseHeader = function(n) { return n === 'Retry-After' ? '120' : null; };
+  XMLHttpRequest.prototype.send = function() {
+    urls.push(this.url);
+    if (/adsb\.fi/.test(this.url)) { this.status = 429; this.responseText = ''; }
+    else if (lolOk) { this.status = 200; this.responseText = JSON.stringify({ ac: [{ lat: 51.29, lon: 6.77, flight: 'EWG1 ', alt_baro: 3000, track: 50 }] }); }
+    else { this.status = 429; this.responseText = ''; }
+    this.onload();
+  };
+  try {
+    var map = { lat: 51.2895, lon: 6.7668, rangeNm: 10 };
+    traffic.request(map);
+    assert(/opendata\.adsb\.fi\/api\/v3\/lat\/51\.2895\/lon\/6\.7668\/dist\/11/.test(urls[0]), urls[0]);
+    assert(/api\.adsb\.lol/.test(urls[1]));
+    assert.strictEqual(sent.filter(function(d) { return d[keys.TRAFFIC]; }).pop()[keys.TRAFFIC][0], 1);
+    traffic.request(map);
+    assert.strictEqual(urls.length, 2, 'not again within 15 s');
+    now += 20000; lolOk = false;
+    traffic.request(map);
+    assert.strictEqual(urls.length, 3, 'adsb.fi still paused (Retry-After 120 s)');
+    assert.strictEqual(sent.pop()[keys.AIRPORT_STATUS], 'ADSB FI WAIT LOL 429');
+    now += 130000;
+    traffic.request(map);
+    assert(/adsb\.fi/.test(urls[3]), 'adsb.fi asked again after its wait');
+  } finally { Date.now = realNow; }
+});
+
 var failed = 0;
 tests.forEach(function(t) {
   try { t[1](); console.log('ok   ' + t[0]); }

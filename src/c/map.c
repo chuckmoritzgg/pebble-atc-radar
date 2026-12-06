@@ -37,7 +37,7 @@
 #define MAX_RANGE_NM     40
 
 static char    s_icao[8] = "----";
-static char    s_status[20] = "";
+static char    s_status[32] = "";
 static int     s_range_nm = DEFAULT_RANGE_NM;
 static uint8_t s_rwy[RUNWAY_BLOB_MAX];
 static int     s_rwy_len = 0;

@@ -58,8 +58,8 @@ static void update_tick_subscription(void) {
 
 static void tick_handler(struct tm *t, TimeUnits changed) {
   g_state.now = *t;
-  // Fresh traffic every 10 s while the sweep is showing, else every minute
-  if (s_tick_unit == SECOND_UNIT) { if (t->tm_sec % 10 == 0) request_traffic(); }
+  // Fresh traffic every 20 s while the sweep is showing, else every minute
+  if (s_tick_unit == SECOND_UNIT) { if (t->tm_sec % 20 == 0) request_traffic(); }
   else if (changed & MINUTE_UNIT) request_traffic();
   if (s_tick_unit == SECOND_UNIT && !state_sweep_visible()) {
     // Flick sweep ran out: drop back to minute ticks.

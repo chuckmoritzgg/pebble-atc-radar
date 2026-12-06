@@ -21,7 +21,7 @@ Platforms: **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).
 - **Neighbouring airports** inside the scope, in grey with their ICAO code.
 - **Hour and minute hands** as radar blips labelled DLH + hour and KLM + minute.
 - **Real aircraft** from live ADS-B data, always shown, each with a track
-  vector, callsign and flight level. Refreshed every minute, or every 10
+  vector, callsign and flight level. Refreshed every minute, or every 20
   seconds while the radar sweep runs. The sweep runs always, never, or for
   15 seconds after a wrist flick (the default, to save battery).
 - Local time and date, UTC, battery, Bluetooth, steps (green once the daily
@@ -43,11 +43,14 @@ All lookups run on the phone (PebbleKit JS) and need no API keys.
   app as `src/pkjs/rivers_data.js` and smoothed on the phone. A rough outline
   of the larger rivers only, but it needs no network. Rebuild it with
   `tools/build_rivers.py`.
-- **Traffic**: [adsb.lol](https://adsb.lol) with
-  [airplanes.live](https://airplanes.live) as a fallback.
+- **Traffic**: [adsb.fi](https://adsb.fi) with [adsb.lol](https://adsb.lol)
+  as a fallback, no keys. adsb.lol allows 500 requests a day per address, and
+  airplanes.live no longer serves non-feeders. A feed that rate-limits is
+  paused as long as it asks. If both fail, the scope shows each feed's error,
+  e.g. `ADSB FI 429 LOL TO`.
 - **Town name**: OpenStreetMap Nominatim.
 
-Rivers from Natural Earth (public domain). Traffic data from adsb.lol (ODbL).
+Rivers from Natural Earth (public domain). Traffic data from adsb.fi and adsb.lol.
 
 ## Settings
 
