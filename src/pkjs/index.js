@@ -16,7 +16,7 @@ var weather = require('./weather');
 // eslint-disable-next-line no-unused-vars
 var clay = new Clay(clayConfig);
 
-var POSITION_CHECK_MS = 30 * 60 * 1000;
+var POSITION_CHECK_MS = 10 * 60 * 1000;   // also drives river retries
 
 function checkPosition(force) {
   phoneLocation.getPosition(function(pos) {

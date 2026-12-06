@@ -185,16 +185,15 @@ static bool inside_radar(GPoint p) {
 }
 
 // Extended centre line from a threshold outward (ux, uy: unit vector * 1024).
-static void draw_extension(GContext *ctx, GPoint thr, int ux, int uy) {
-  int solid = RADAR_R_MAX / (2 * s_range_nm);           // 0.5 NM
-  int total = RADAR_R_MAX * 17 / (10 * s_range_nm);     // 1.7 NM
+// solid, total: lengths in px of the solid part and of the whole line.
+static void draw_extension(GContext *ctx, GPoint thr, int ux, int uy, int solid, int total) {
   GPoint end = GPoint(thr.x + ux * solid / 1024, thr.y + uy * solid / 1024);
-  draw_line_alpha(ctx, thr, end, GColorBlack, ALPHA_100);
-  for (int s = solid + 3; s < total; s += 10) {
+  draw_line_alpha(ctx, thr, end, GColorDarkGray, ALPHA_100);
+  for (int s = solid + 3; s + 4 < total; s += 8) {
     GPoint a = GPoint(thr.x + ux * s / 1024,       thr.y + uy * s / 1024);
-    GPoint b = GPoint(thr.x + ux * (s + 6) / 1024, thr.y + uy * (s + 6) / 1024);
+    GPoint b = GPoint(thr.x + ux * (s + 4) / 1024, thr.y + uy * (s + 4) / 1024);
     if (!inside_radar(b)) break;
-    draw_line_alpha(ctx, a, b, GColorBlack, ALPHA_100);
+    draw_line_alpha(ctx, a, b, GColorDarkGray, ALPHA_100);
   }
 }
 
@@ -216,22 +215,22 @@ static void draw_designator(GContext *ctx, const uint8_t *src, GPoint thr, int u
   memcpy(id, src, 3);
   id[3] = '\0';
   if (id[0] == '\0') return;
-  static const int along[] = { 12, 12, 24, 24, 36, 36 };
-  static const int across[] = { 9, -9, 9, -9, 9, -9 };
+  static const int along[] = { 9, 9, 18, 18, 27, 27 };
+  static const int across[] = { 7, -7, 7, -7, 7, -7 };
   GRect box = GRect(0, 0, 0, 0);
   for (int i = 0; i < 6; i++) {
     int a = along[i], c = across[i] * side;
     int x = thr.x + (ux * a - uy * c) / 1024;
     int y = thr.y + (uy * a + ux * c) / 1024;
-    box = GRect(x - 11, y - 6, 22, 12);
+    box = GRect(x - 8, y - 5, 16, 10);
     bool clear = true;
     for (int k = 0; k < s_label_n; k++) if (overlaps(box, s_labels[k])) { clear = false; break; }
     if (clear) break;
   }
   if (s_label_n < MAX_LABELS) s_labels[s_label_n++] = box;
-  graphics_context_set_text_color(ctx, GColorBlack);
-  graphics_draw_text(ctx, id, fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD),
-                     GRect(box.origin.x - 3, box.origin.y - 4, 28, 16),
+  graphics_context_set_text_color(ctx, GColorDarkGray);
+  graphics_draw_text(ctx, id, fonts_get_system_font(FONT_KEY_GOTHIC_09),
+                     GRect(box.origin.x - 3, box.origin.y - 2, 28, 12),
                      GTextOverflowModeFill, GTextAlignmentCenter, NULL);
 }
 
@@ -298,11 +297,12 @@ void map_draw_runways(GContext *ctx) {
         GColorWhite, ALPHA_100);
     }
 
-    // Extended centre lines only at true scale; numbers always.
-    if (!zoomed) {
-      draw_extension(ctx, p1, -ux, -uy);
-      draw_extension(ctx, p2,  ux,  uy);
-    }
+    // Extended centre lines: 0.5 NM solid then dashed to 1.7 NM at true
+    // scale; in proportion to the runway when the airport is scaled up.
+    int solid = zoomed ? len / 4 : RADAR_R_MAX / (2 * s_range_nm);
+    int total = zoomed ? len * 3 / 4 : RADAR_R_MAX * 17 / (10 * s_range_nm);
+    draw_extension(ctx, p1, -ux, -uy, solid, total);
+    draw_extension(ctx, p2,  ux,  uy, solid, total);
     // Put numbers on the side away from the other runways.
     int mx = (p1.x + p2.x) / 2 - centre.x, my = (p1.y + p2.y) / 2 - centre.y;
     int cross = mx * (-uy) + my * ux;      // >0: runway lies to the left of its direction

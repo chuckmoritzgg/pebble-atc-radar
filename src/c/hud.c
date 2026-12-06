@@ -32,9 +32,9 @@ static void text(GContext *ctx, const char *s, const char *font, GRect r, GTextA
 // ── Header: clock, ICAO, date ───────────────────────────────────────────────
 #if defined(PBL_ROUND)
 #define CLOCK_RECT  GRect(0, 12, SCR_W, 56)
-#define ICAO_RECT   GRect(20, 62, 104, 28)
+#define ICAO_RECT   GRect(20, 54, 104, 28)
 #define ICAO_ALIGN  GTextAlignmentRight
-#define DATE_RECT   GRect(134, 67, 100, 22)
+#define DATE_RECT   GRect(134, 59, 100, 22)
 #define DATE_ALIGN  GTextAlignmentLeft
 #else
 #define CLOCK_RECT  GRect(0, -4, SCR_W, 52)
@@ -117,22 +117,22 @@ void hud_draw_status(GContext *ctx) {
   text(ctx, "\u2764", FONT_KEY_GOTHIC_18_BOLD, GRect(2, 150, 50, 20), GTextAlignmentCenter, GColorDarkCandyAppleRed);
   text(ctx, hrbuf, FONT_KEY_GOTHIC_18_BOLD, GRect(2, 166, 50, 22), GTextAlignmentCenter, GColorBlack);
 
-  // Town under the date; right of the scope: UTC, then weather
-  text(ctx, g_state.city, FONT_KEY_GOTHIC_14_BOLD, GRect(160, 86, 90, 18), GTextAlignmentLeft, GColorDarkGreen);
+  // Right of the scope: UTC, weather, town
   graphics_context_set_text_color(ctx, GColorBlack);
-  graphics_draw_text(ctx, utime, f20, GRect(188, 104, 62, 20), GTextOverflowModeFill, GTextAlignmentCenter, NULL);
-  text(ctx, "UTC", FONT_KEY_GOTHIC_14_BOLD, GRect(194, 122, 50, 16), GTextAlignmentCenter, GColorDarkGreen);
+  graphics_draw_text(ctx, utime, f20, GRect(190, 96, 60, 20), GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+  text(ctx, "UTC", FONT_KEY_GOTHIC_14_BOLD, GRect(194, 114, 50, 16), GTextAlignmentCenter, GColorDarkGreen);
   if (tempbuf[0])
-    text(ctx, tempbuf, FONT_KEY_GOTHIC_18_BOLD, GRect(204, 142, 50, 22), GTextAlignmentCenter, GColorBlack);
-  text(ctx, g_state.conditions, FONT_KEY_GOTHIC_18_BOLD, GRect(202, 162, 54, 22), GTextAlignmentCenter, GColorBlack);
+    text(ctx, tempbuf, FONT_KEY_GOTHIC_18_BOLD, GRect(202, 134, 50, 22), GTextAlignmentCenter, GColorBlack);
+  text(ctx, g_state.conditions, FONT_KEY_GOTHIC_18_BOLD, GRect(200, 154, 52, 22), GTextAlignmentCenter, GColorBlack);
+  text(ctx, g_state.city, FONT_KEY_GOTHIC_14_BOLD, GRect(196, 176, 54, 18), GTextAlignmentCenter, GColorDarkGreen);
 #else
   // Battery and Bluetooth, top left beside the clock
   draw_battery_icon(ctx, GRect(4, 6, 16, 8), g_state.battery, g_state.charging);
   draw_bt_icon(ctx, 7, 18, g_state.bt_ok ? GColorOxfordBlue : GColorRed);
 
   // Top corners beside the scope: steps left; town and heart rate right
-  draw_steps_icon(ctx, 4, 70, GColorBlack);
-  text(ctx, stepbuf, FONT_KEY_GOTHIC_18_BOLD, GRect(2, 78, 50, 22), GTextAlignmentLeft, steps_col);
+  draw_steps_icon(ctx, 4, 68, GColorBlack);
+  text(ctx, stepbuf, FONT_KEY_GOTHIC_18_BOLD, GRect(2, 76, 50, 22), GTextAlignmentLeft, steps_col);
   text(ctx, g_state.city, FONT_KEY_GOTHIC_14_BOLD, GRect(130, 61, 68, 18), GTextAlignmentRight, GColorDarkGreen);
   text(ctx, "\u2764", FONT_KEY_GOTHIC_18_BOLD, GRect(180, 78, 18, 20), GTextAlignmentRight, GColorDarkCandyAppleRed);
   text(ctx, hrbuf, FONT_KEY_GOTHIC_18_BOLD, GRect(140, 78, 40, 22), GTextAlignmentRight, GColorBlack);

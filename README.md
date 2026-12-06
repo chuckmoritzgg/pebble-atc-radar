@@ -13,8 +13,8 @@ Platforms: **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).
 - **ICAO code** of the nearest large or medium airport, under the clock
   (NO GPS until the phone has a position fix).
 - **Runways** with centre lines, extended centre lines and designators
-  (e.g. 05R / 23L) placed so they never overlap, to scale; when zoomed out
-  the airport keeps a minimum size.
+  (e.g. 05R / 23L) in small grey type placed so they never overlap, to scale;
+  when zoomed out the airport keeps a minimum size.
 - **Range rings**. The range fits the runways automatically, or is set to
   5, 10, 20 or 40 NM in the settings.
 - **Rivers** near the airport, in blue, clipped to the scope.
@@ -38,8 +38,11 @@ All lookups run on the phone (PebbleKit JS) and need no API keys.
   (public domain), bundled in the app as `src/pkjs/airports_data.js`, so it
   needs no network. Rebuild it with `tools/build_airports.py`.
 - **Rivers**: [OpenStreetMap](https://www.openstreetmap.org) through the
-  [Overpass API](https://overpass-api.de), looked up once per airport and
-  retried every 30 minutes if it fails. The watch keeps the last map.
+  [Overpass API](https://overpass-api.de), fetched in one request per airport
+  and then kept on the phone for good. If Overpass refuses (it rate-limits
+  busy shared IPs, which mobile networks often are), the watch shows the
+  reason, e.g. `RIV RATE LIMIT 5m`, and retries with a growing wait
+  (5, 10, 20 ... up to 120 minutes). The watch keeps the last map.
 - **Traffic**: [adsb.lol](https://adsb.lol) with
   [airplanes.live](https://airplanes.live) as a fallback.
 - **Town name**: OpenStreetMap Nominatim.

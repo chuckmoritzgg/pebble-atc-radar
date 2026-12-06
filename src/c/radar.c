@@ -103,26 +103,28 @@ static void draw_sweep(GContext *ctx, int sweep_deg) {
 static void draw_targets(GContext *ctx) {
   if (s_traffic_n == 0) return;
   if (time(NULL) - s_traffic_time > TRAFFIC_STALE_S) { s_traffic_n = 0; return; }
-  GFont f14 = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
+  GFont f14 = fonts_get_system_font(FONT_KEY_GOTHIC_14);
   for (int i = 0; i < s_traffic_n; i++) {
     const Traffic *t = &s_traffic[i];
     GPoint p = map_to_screen(t->x10 * 10, t->y10 * 10);
     int dx = p.x - CX, dy = p.y - CY;
     if (dx * dx + dy * dy > RADAR_R_MAX * RADAR_R_MAX) continue;
-    // Target, track vector, and data block: callsign over flight level
-    graphics_context_set_fill_color(ctx, GColorIslamicGreen);
-    graphics_fill_rect(ctx, GRect(p.x - 2, p.y - 2, 5, 5), 0, GCornerNone);
+    // Target: a bold square with a track vector; quiet data block beside it
     graphics_context_set_stroke_color(ctx, GColorIslamicGreen);
-    graphics_context_set_stroke_width(ctx, 2);
-    graphics_draw_line(ctx, p, polar(p.x, p.y, 10, t->track * 360 / 256));
+    graphics_context_set_stroke_width(ctx, 3);
+    graphics_draw_line(ctx, p, polar(p.x, p.y, 14, t->track * 360 / 256));
     graphics_context_set_stroke_width(ctx, 1);
+    graphics_context_set_fill_color(ctx, GColorDarkGreen);
+    graphics_fill_rect(ctx, GRect(p.x - 4, p.y - 4, 9, 9), 0, GCornerNone);
+    graphics_context_set_fill_color(ctx, GColorWhite);
+    graphics_fill_rect(ctx, GRect(p.x - 1, p.y - 1, 3, 3), 0, GCornerNone);
     char lvl[8];
     if (t->level > 0) snprintf(lvl, sizeof(lvl), "%03d", t->level % 1000);
     else              snprintf(lvl, sizeof(lvl), "GND");
-    graphics_context_set_text_color(ctx, GColorBlack);
-    graphics_draw_text(ctx, t->call, f14, GRect(p.x + 4, p.y - 14, 50, 16),
+    graphics_context_set_text_color(ctx, GColorDarkGray);
+    graphics_draw_text(ctx, t->call, f14, GRect(p.x + 6, p.y - 15, 50, 16),
                        GTextOverflowModeFill, GTextAlignmentLeft, NULL);
-    graphics_draw_text(ctx, lvl, f14, GRect(p.x + 4, p.y - 2, 50, 16),
+    graphics_draw_text(ctx, lvl, f14, GRect(p.x + 6, p.y - 3, 50, 16),
                        GTextOverflowModeFill, GTextAlignmentLeft, NULL);
   }
 }

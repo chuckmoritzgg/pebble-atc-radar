@@ -158,39 +158,56 @@ test('traffic is encoded relative to the airport, nearest first', function() {
   assert.strictEqual(bytes[1 + 14 + 5] | (bytes[1 + 14 + 6] << 8), 0);   // ground
 });
 
-test('rivers arrive tile by tile and reach the watch, failed tiles reported', function() {
+test('rivers: rate limit is named, then fetched once and kept', function() {
   var Module = require('module'), orig = Module._load;
   var keys = { AIRPORT_ICAO: 1, AIRPORT_RANGE: 2, RUNWAYS: 3, RIVERS: 4, AIRPORT_STATUS: 5 };
   Module._load = function(req) { if (req === 'message_keys') return keys; return orig.apply(this, arguments); };
-  var sent = [], store = {}, requests = 0;
+  var sent = [], store = {}, requests = 0, busy = true;
   global.localStorage = { getItem: function(k) { return store[k] || null; }, setItem: function(k, v) { store[k] = v; } };
   global.Pebble = { sendAppMessage: function(d, ok) { sent.push(d); ok(); } };
   global.setTimeout = function(fn, ms) { if (ms < 1000) fn(); return 0; };   // skip the long timeout timers
   global.clearTimeout = function() {};
-  // A fake Overpass: a north-south river 2 km west of EDDL, clipped to each
-  // tile's bbox; the first tile fails on all three servers with an HTML page.
+  // A fake Overpass: an overloaded server's HTML page while busy, else a
+  // north-south river 2 km west of EDDL clipped to the requested bbox.
   global.XMLHttpRequest = function() {};
   XMLHttpRequest.prototype.open = function(m, url) { this.url = decodeURIComponent(url.split('data=')[1]); };
   XMLHttpRequest.prototype.send = function() {
     requests++;
-    var b = /\(([\d.]+),([\d.]+),([\d.]+),([\d.]+)\);out/.exec(this.url).slice(1).map(Number);
-    if (requests <= 3) { this.status = 200; this.responseText = '<html>busy</html>'; this.onload(); return; }
-    var lon = 6.7668 - 2000 / (111195 * Math.cos(51.2895 * Math.PI / 180)), geom = [];
-    for (var lat = b[0]; lat <= b[2]; lat += 0.001) if (lon >= b[1] && lon <= b[3]) geom.push({ lat: lat, lon: lon });
     this.status = 200;
-    this.responseText = JSON.stringify({ elements: geom.length > 1 ? [{ type: 'way', id: 1, geometry: geom }] : [] });
+    if (busy) {
+      this.responseText = '<html><body><p><strong>Error</strong>: runtime error: open64: 0 Success ' +
+        '/osm3s_osm_base Dispatcher_Client::request_read_and_idx::rate_limited. Please check /api/status</p></body></html>';
+      this.onload();
+      return;
+    }
+    var b = /\(([\d.]+),([\d.]+),([\d.]+),([\d.]+)\);out/.exec(this.url).slice(1).map(Number);
+    var lon = 6.7668 - 2000 / (111195 * Math.cos(51.2895 * Math.PI / 180)), geom = [];
+    for (var lat = b[0]; lat <= b[2]; lat += 0.001) geom.push({ lat: lat, lon: lon });
+    this.responseText = JSON.stringify({ elements: [{ type: 'way', id: 1, geometry: geom }] });
     this.onload();
   };
   var airport = require(path.join(__dirname, '../src/pkjs/airport.js'));
   Module._load = orig;
+  function lastStatus() {
+    var st = sent.filter(function(d) { return d[keys.AIRPORT_STATUS] !== undefined; }).pop();
+    return st && st[keys.AIRPORT_STATUS];
+  }
+  function maps() { return sent.filter(function(d) { return d[keys.RIVERS]; }); }
+
   airport.update({ lat: 51.20, lon: 7.00 }, true);
-  var maps = sent.filter(function(d) { return d[keys.RIVERS]; });
-  assert.strictEqual(maps.length, 2, 'map sent before and after rivers');
-  assert.strictEqual(maps[0][keys.AIRPORT_ICAO], 'EDDL');
-  assert.strictEqual(maps[0][keys.RIVERS][0], 0);           // first map: no rivers yet
-  assert(maps[1][keys.RIVERS][0] >= 1, 'river lines: ' + maps[1][keys.RIVERS][0]);
-  var status = sent.filter(function(d) { return d[keys.AIRPORT_STATUS] !== undefined; }).pop();
-  assert(/^RIV 1\/9 /.test(status[keys.AIRPORT_STATUS]), status[keys.AIRPORT_STATUS]);
+  assert.strictEqual(requests, 3, 'one request per server');
+  assert.strictEqual(lastStatus(), 'RIV RATE LIMIT 5m');
+  assert.strictEqual(maps()[0][keys.AIRPORT_ICAO], 'EDDL');   // airport shows anyway
+
+  busy = false;
+  airport.update({ lat: 51.20, lon: 7.00 }, true);
+  assert.strictEqual(requests, 4);
+  assert(maps().pop()[keys.RIVERS][0] >= 1, 'river reached the watch');
+  assert.strictEqual(lastStatus(), '');
+
+  airport.update({ lat: 51.20, lon: 7.00 }, true);           // e.g. a settings change
+  assert.strictEqual(requests, 4, 'rivers came from the phone cache');
+  assert(maps().pop()[keys.RIVERS][0] >= 1);
 });
 
 var failed = 0;
