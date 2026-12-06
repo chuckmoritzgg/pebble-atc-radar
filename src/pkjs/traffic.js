@@ -18,7 +18,7 @@ var FEEDS = [
   'https://api.airplanes.live/v2/point/'
 ];
 var MAX_TARGETS = 20;
-var running = false;
+var running = 0;            // start time of the running lookup, 0 if none
 
 function fetchFeed(i, lat, lon, radiusNm, callback) {
   if (i >= FEEDS.length) { callback(null); return; }
@@ -32,7 +32,8 @@ function fetchFeed(i, lat, lon, radiusNm, callback) {
     console.log('Traffic feed ' + FEEDS[i] + ' failed: ' + reason);
     fetchFeed(i + 1, lat, lon, radiusNm, callback);
   }
-  xhr.open('GET', FEEDS[i] + lat.toFixed(4) + '/' + lon.toFixed(4) + '/' + radiusNm, true);
+  try { xhr.open('GET', FEEDS[i] + lat.toFixed(4) + '/' + lon.toFixed(4) + '/' + radiusNm, true); }
+  catch (e) { next('open: ' + e.message); return; }
   xhr.onload = function() {
     if (done) return;
     if (xhr.status !== 200) { next('HTTP ' + xhr.status); return; }
@@ -44,7 +45,7 @@ function fetchFeed(i, lat, lon, radiusNm, callback) {
     } catch (e) { next('bad data'); }
   };
   xhr.onerror = function() { next('network error'); };
-  xhr.send();
+  try { xhr.send(); } catch (e) { next('send: ' + e.message); }
 }
 
 function push16(bytes, v) {
@@ -81,16 +82,31 @@ function encode(aircraft, map) {
 }
 
 // map: the current airport map ({ lat, lon, rangeNm }).
+// A failed lookup shows as a small status on the scope ("ADSB ERR"); a
+// good one clears it.
+var lastStatus = '';
+function status(text) {
+  if (text === lastStatus) return;
+  lastStatus = text;
+  var dict = {};
+  dict[keys.AIRPORT_STATUS] = text;
+  messaging.send(dict);
+}
+
 function request(map) {
-  if (running || !map) return;
-  running = true;
-  var radius = Math.min(250, Math.ceil(map.rangeNm * 1.1));
+  if (!map) return;
+  // A lookup that never finished (30 s) must not block the next ones
+  if (running && Date.now() - running < 30000) return;
+  running = Date.now();
+  var radius = Math.min(250, Math.max(5, Math.ceil(map.rangeNm * 1.1)));
   fetchFeed(0, map.lat, map.lon, radius, function(aircraft) {
-    running = false;
-    if (!aircraft) return;
+    running = 0;
+    if (!aircraft) { status('ADSB ERR'); return; }
     var dict = {};
     dict[keys.TRAFFIC] = encode(aircraft, map);
+    console.log('Traffic: ' + aircraft.length + ' aircraft, ' + dict[keys.TRAFFIC][0] + ' in the scope');
     messaging.send(dict);
+    status('');
   });
 }
 

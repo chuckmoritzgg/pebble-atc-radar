@@ -17,7 +17,7 @@ var OVERPASS_URLS = [
   'https://overpass.kumi.systems/api/interpreter'
 ];
 var MOVE_THRESHOLD_M = 2000;              // look again after moving 2 km
-var RIVER_BYTES_MAX  = 800;               // the map message stays under the watch's 2 KB inbox
+var RIVER_BYTES_MAX  = 700;               // rivers + neighbours stay under the watch's 1 KB inbox
 var CACHE_KEY        = 'atc-radar-airport-v4';
 var SCOPE_RADIUS_PX  = 90;                // RADAR_R_MAX in src/c/layout.h
 
@@ -124,9 +124,12 @@ function sendMap(map) {
   dict[keys.AIRPORT_ICAO]  = map.icao;
   dict[keys.AIRPORT_RANGE] = map.rangeNm;
   dict[keys.RUNWAYS]       = map.runways;
-  dict[keys.RIVERS]        = map.rivers;
-  dict[keys.NEIGHBORS]     = map.neighbors || [0];
   messaging.send(dict);
+  // Second message, so each stays under the watch's 1 KB inbox
+  var more = {};
+  more[keys.RIVERS]    = map.rivers;
+  more[keys.NEIGHBORS] = map.neighbors || [0];
+  messaging.send(more);
 }
 
 function loadCache() {

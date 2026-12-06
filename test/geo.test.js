@@ -178,10 +178,14 @@ test('rivers: the Rhine near EDDL comes from bundled data, smooth, no network', 
 
   airport.update({ lat: 51.20, lon: 7.00 }, true);
   assert.strictEqual(requests, 0, 'no network');
+  var head = sent.filter(function(d) { return d[keys.RUNWAYS]; }).pop();
   var map = sent.filter(function(d) { return d[keys.RIVERS]; }).pop();
-  assert.strictEqual(map[keys.AIRPORT_ICAO], 'EDDL');
+  assert.strictEqual(head[keys.AIRPORT_ICAO], 'EDDL');
+  assert(!head[keys.RIVERS], 'rivers go in a second message');
+  assert(head[keys.RUNWAYS].length + map[keys.RIVERS].length + map[keys.NEIGHBORS].length > 0);
+  assert(map[keys.RIVERS].length + map[keys.NEIGHBORS].length < 1000, 'second message fits a 1 KB inbox');
   assert(map[keys.RIVERS][0] >= 1, 'the Rhine reached the watch');
-  assert(map[keys.RIVERS].length <= 800);
+  assert(map[keys.RIVERS].length <= 700);
   assert.strictEqual(map[keys.NEIGHBORS][0], 0, 'no other airport within the 2 NM scope');
   // The Rhine passes ~3-5 km west of EDDL: some river point lies there
   var ad = { lat: 51.2895, lon: 6.7668, icao: 'EDDL' };

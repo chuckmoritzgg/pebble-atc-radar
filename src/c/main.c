@@ -211,10 +211,13 @@ static void init(void) {
   health_handler(HealthEventSignificantUpdate, NULL);
 #endif
 
-  // Inbox holds the map message (ICAO, range, runways, rivers): ~700 bytes max.
+  // The phone sends the map in two messages (airport and runways; rivers
+  // and neighbouring airports), each under 1 KB.
   app_message_register_inbox_received(inbox_handler);
   app_message_register_inbox_dropped(inbox_dropped_handler);
-  app_message_open(2048, 64);
+  uint32_t inbox = app_message_inbox_size_maximum();
+  if (inbox > 1024) inbox = 1024;
+  app_message_open(inbox, 64);
   request_traffic();
 }
 
