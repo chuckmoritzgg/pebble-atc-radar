@@ -1,0 +1,128 @@
+// Tests for src/pkjs/geo.js and the weather helpers. Run: node test/geo.test.js
+// Fixtures are synthetic (shaped like Overpass "out geom" output), not real data.
+var assert = require('assert');
+var path = require('path');
+var geo = require(path.join(__dirname, '../src/pkjs/geo.js'));
+
+function offset(lat, lon, bearingDeg, distM) {
+  var b = bearingDeg * Math.PI / 180;
+  return { lat: lat + distM * Math.cos(b) / 111195,
+           lon: lon + distM * Math.sin(b) / (111195 * Math.cos(lat * Math.PI / 180)) };
+}
+
+var ARP = { lat: 51.2895, lon: 6.7668 };
+var project = geo.projector(ARP.lat, ARP.lon);
+
+// Centre-line runway drawn from its NE end to its SW end, ref "05R/23L".
+function runwayWay(id, ref, centre, hdg, len, width) {
+  var ne = offset(centre.lat, centre.lon, hdg, len / 2);
+  var sw = offset(centre.lat, centre.lon, hdg + 180, len / 2);
+  var tags = { aeroway: 'runway', ref: ref };
+  if (width) tags.width = String(width);
+  return { type: 'way', id: id, tags: tags, geometry: [ne, sw] };
+}
+
+var tests = [];
+function test(name, fn) { tests.push([name, fn]); }
+
+test('distance and projection agree', function() {
+  var p = offset(ARP.lat, ARP.lon, 90, 1000);
+  assert(Math.abs(geo.distanceM(ARP.lat, ARP.lon, p.lat, p.lon) - 1000) < 5);
+  var xy = project(p.lat, p.lon);
+  assert(Math.abs(xy.x - 1000) < 5 && Math.abs(xy.y) < 1);
+});
+
+test('nearest aerodrome needs an ICAO code', function() {
+  var els = [
+    { type: 'node', id: 1, lat: 51.29, lon: 6.77, tags: { aeroway: 'aerodrome', name: 'Glider field' } },
+    { type: 'way', id: 2, center: { lat: 51.2895, lon: 6.7668 }, tags: { icao: 'EDDL', name: 'Düsseldorf' } },
+    { type: 'way', id: 3, center: { lat: 51.60, lon: 6.14 }, tags: { icao: 'EDLV' } }
+  ];
+  var ad = geo.nearestAerodrome(els, 51.25, 6.80);
+  assert.strictEqual(ad.icao, 'EDDL');
+  assert.strictEqual(ad.type, 'way');
+  assert.strictEqual(ad.id, 2);
+});
+
+test('runway designators follow direction', function() {
+  var w = runwayWay(1, '05R/23L', ARP, 53, 3000, 45);
+  var r = geo.runwayFromWay(w, project);
+  // Way goes NE -> SW, so end a is the NE end: aircraft there land on 23L.
+  assert.strictEqual(r.idA, '23L');
+  assert.strictEqual(r.idB, '05R');
+  assert(r.a.x > 0 && r.a.y > 0);
+  assert.strictEqual(r.widthM, 45);
+});
+
+test('closed runway outline becomes its long axis', function() {
+  var c = ARP, hdg = 53, len = 2000, wid = 60;
+  var corners = [[hdg, len / 2, hdg + 90, wid / 2], [hdg, len / 2, hdg - 90, wid / 2],
+                 [hdg + 180, len / 2, hdg - 90, wid / 2], [hdg + 180, len / 2, hdg + 90, wid / 2]]
+    .map(function(k) { var a = offset(c.lat, c.lon, k[0], k[1]); return offset(a.lat, a.lon, k[2], k[3]); });
+  corners.push(corners[0]);
+  var r = geo.runwayFromWay({ type: 'way', tags: { aeroway: 'runway', ref: '05/23' }, geometry: corners }, project);
+  var len2 = Math.sqrt(Math.pow(r.b.x - r.a.x, 2) + Math.pow(r.b.y - r.a.y, 2));
+  assert(Math.abs(len2 - len) < 10, 'length ' + len2);
+  var brg = geo.bearing(r.a, r.b);
+  assert(r.idA === '05' ? Math.abs(brg - 53) < 2 : Math.abs(brg - 233) < 2, r.idA + ' ' + brg);
+});
+
+test('range fits the runways', function() {
+  var r = geo.runwayFromWay(runwayWay(1, '05R/23L', ARP, 53, 3000), project);
+  assert.strictEqual(geo.rangeForRunways([r]), 2);   // 1.5 km * 1.25 -> 1.01 NM -> 2
+  var small = geo.runwayFromWay(runwayWay(1, '07/25', ARP, 70, 800), project);
+  assert.strictEqual(geo.rangeForRunways([small]), 1);
+});
+
+test('runway encoding is 15 bytes each, little endian', function() {
+  var bytes = geo.encodeRunways([{ a: { x: -300, y: 2 }, b: { x: 300, y: -2 }, widthM: 45, idA: '05R', idB: '23L' }]);
+  assert.strictEqual(bytes.length, 16);
+  assert.strictEqual(bytes[0], 1);
+  assert.deepStrictEqual(bytes.slice(1, 3), [0xD4, 0xFE]);   // -300
+  assert.strictEqual(String.fromCharCode(bytes[10], bytes[11], bytes[12]), '05R');
+});
+
+test('rivers are clipped, simplified and kept under budget', function() {
+  var line = [];
+  for (var i = -400; i <= 400; i++) line.push({ x: i * 50, y: 3000 * Math.sin(i / 20) });
+  var bytes = geo.encodeRivers([line], 2, 92, 560);
+  assert(bytes.length <= 560, 'length ' + bytes.length);
+  assert(bytes[0] >= 1);
+  // Every point lies near the clip box (2 NM * 1.5) or one step beyond it.
+  var off = 1;
+  for (var l = 0; l < bytes[0]; l++) {
+    var n = bytes[off++];
+    for (var k = 0; k < n; k++, off += 4) {
+      var x = (bytes[off] | (bytes[off + 1] << 8)) << 16 >> 16;
+      assert(Math.abs(x) <= 2 * 1852 * 1.5 + 50, 'x ' + x);
+    }
+  }
+  assert.strictEqual(off, bytes.length);
+});
+
+test('weather condition codes and units', function() {
+  global.Pebble = {};
+  var Module = require('module');
+  var orig = Module._load;
+  Module._load = function(req) {
+    if (req === 'message_keys') return { TEMPERATURE: 1, CONDITIONS: 2 };
+    return orig.apply(this, arguments);
+  };
+  var weather = require(path.join(__dirname, '../src/pkjs/weather.js'));
+  Module._load = orig;
+  assert.strictEqual(weather.conditionCode('Partly Cloudy'), 'SCT');
+  assert.strictEqual(weather.conditionCode('Light Rain Showers'), 'SHRA');
+  assert.strictEqual(weather.conditionCode('Thunderstorm'), 'TS');
+  assert.strictEqual(weather.conditionCode('Clear'), 'CLR');
+  assert.strictEqual(weather.toCelsius({ value: 68, unit: '°F' }), 20);
+  assert.strictEqual(weather.toCelsius({ value: 21.4, unit: '°C' }), 21);
+  assert.strictEqual(weather.toCelsius(19.6), 20);
+});
+
+var failed = 0;
+tests.forEach(function(t) {
+  try { t[1](); console.log('ok   ' + t[0]); }
+  catch (e) { failed++; console.log('FAIL ' + t[0] + '\n     ' + e.message); }
+});
+if (failed) { console.log(failed + ' failed'); process.exit(1); }
+console.log('all ' + tests.length + ' passed');

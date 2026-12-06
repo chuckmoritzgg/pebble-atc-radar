@@ -1,0 +1,34 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Test phone-side logic
+        run: node test/geo.test.js
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install Pebble tool and SDK
+        run: |
+          uv tool install pebble-tool --python 3.13
+          yes | pebble sdk install latest
+
+      - name: Build
+        run: yes | pebble build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pebble-atc-radar
+          path: build/*.pbw
