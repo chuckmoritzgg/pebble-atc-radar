@@ -17,7 +17,7 @@ Platforms: **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).
   when zoomed out the airport keeps a minimum size.
 - **Range rings**. The range fits the runways automatically, or is set to
   5, 10, 20 or 40 NM in the settings.
-- **Rivers** near the airport, in blue, clipped to the scope.
+- **Rivers** near the airport, a smooth rough outline in blue, clipped to the scope.
 - **Hour and minute hands** as radar blips labelled DLH + hour and KLM + minute.
 - **Real aircraft** from live ADS-B data, always shown, each with a track
   vector, callsign and flight level. Refreshed every minute, or every 10
@@ -37,17 +37,16 @@ All lookups run on the phone (PebbleKit JS) and need no API keys.
 - **Nearest airport and runways**: [OurAirports](https://ourairports.com/data/)
   (public domain), bundled in the app as `src/pkjs/airports_data.js`, so it
   needs no network. Rebuild it with `tools/build_airports.py`.
-- **Rivers**: [OpenStreetMap](https://www.openstreetmap.org) through the
-  [Overpass API](https://overpass-api.de), fetched in one request per airport
-  and then kept on the phone for good. If Overpass refuses (it rate-limits
-  busy shared IPs, which mobile networks often are), the watch shows the
-  reason, e.g. `RIV RATE LIMIT 5m`, and retries with a growing wait
-  (5, 10, 20 ... up to 120 minutes). The watch keeps the last map.
+- **Rivers**: [Natural Earth](https://www.naturalearthdata.com) 1:10m river
+  centre lines and its European supplement (public domain), bundled in the
+  app as `src/pkjs/rivers_data.js` and smoothed on the phone. A rough outline
+  of the larger rivers only, but it needs no network. Rebuild it with
+  `tools/build_rivers.py`.
 - **Traffic**: [adsb.lol](https://adsb.lol) with
   [airplanes.live](https://airplanes.live) as a fallback.
 - **Town name**: OpenStreetMap Nominatim.
 
-River data © OpenStreetMap contributors, ODbL. Traffic data from adsb.lol (ODbL).
+Rivers from Natural Earth (public domain). Traffic data from adsb.lol (ODbL).
 
 ## Settings
 
@@ -66,7 +65,8 @@ button presses, so there is no on-watch menu.)
 | `src/c/settings.c` | Settings and last weather, kept in persistent storage |
 | `src/c/draw.c` | Dithered lines and fills, status icons |
 | `src/pkjs/index.js` | Phone entry point |
-| `src/pkjs/airport.js` | Builds the airport map (bundled runways, OSM rivers) |
+| `src/pkjs/airport.js` | Builds the airport map (bundled runways and rivers) |
+| `src/pkjs/rivers.js` | Bundled river outlines near an airport, smoothed |
 | `src/pkjs/airports.js` | Nearest airport from the bundled list |
 | `src/pkjs/traffic.js` | Live ADS-B traffic for the sweep |
 | `src/pkjs/geo.js` | Projection, runway extraction, river clipping, byte encoding |

@@ -2,8 +2,8 @@
 //
 //  * Settings page (Clay).
 //  * Weather from the Pebble app's weather plugin (Open-Meteo on old apps).
-//  * Nearest airport and runways from the bundled OurAirports list, rivers
-//    from OpenStreetMap; looked up again only when the phone has moved.
+//  * Nearest airport, runways and rivers from bundled data (OurAirports,
+//    Natural Earth); looked up again only when the phone has moved.
 //  * Live ADS-B traffic for the radar sweep, when the watch asks for it.
 var Clay = require('@rebble/clay');
 var clayConfig = require('./config');
@@ -16,7 +16,7 @@ var weather = require('./weather');
 // eslint-disable-next-line no-unused-vars
 var clay = new Clay(clayConfig);
 
-var POSITION_CHECK_MS = 10 * 60 * 1000;   // also drives river retries
+var POSITION_CHECK_MS = 10 * 60 * 1000;
 
 function checkPosition(force) {
   phoneLocation.getPosition(function(pos) {

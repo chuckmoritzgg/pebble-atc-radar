@@ -25,8 +25,7 @@ void hud_deinit(void) {
 }
 
 static void text(GContext *ctx, const char *s, const char *font, GRect r, GTextAlignment align, GColor col) {
-  graphics_context_set_text_color(ctx, col);
-  graphics_draw_text(ctx, s, fonts_get_system_font(font), r, GTextOverflowModeFill, align, NULL);
+  draw_text_boxed(ctx, s, fonts_get_system_font(font), r, align, col);
 }
 
 // ── Header: clock, ICAO, date ───────────────────────────────────────────────
@@ -52,9 +51,7 @@ void hud_draw_header(GContext *ctx) {
     int h = g_state.now.tm_hour % 12;
     snprintf(ltime, sizeof(ltime), "%d:%02d", h == 0 ? 12 : h, g_state.now.tm_min);
   }
-  graphics_context_set_text_color(ctx, GColorBlack);
-  graphics_draw_text(ctx, ltime, s_clock_font, CLOCK_RECT,
-                     GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+  draw_text_boxed(ctx, ltime, s_clock_font, CLOCK_RECT, GTextAlignmentCenter, GColorBlack);
 
   // ICAO code, or the lookup status until the phone has found an airport.
   // Once there is an airport, a status (e.g. a failed river lookup) shows
@@ -118,8 +115,7 @@ void hud_draw_status(GContext *ctx) {
   text(ctx, hrbuf, FONT_KEY_GOTHIC_18_BOLD, GRect(2, 166, 50, 22), GTextAlignmentCenter, GColorBlack);
 
   // Right of the scope: UTC, weather, town
-  graphics_context_set_text_color(ctx, GColorBlack);
-  graphics_draw_text(ctx, utime, f20, GRect(190, 96, 60, 20), GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+  draw_text_boxed(ctx, utime, f20, GRect(190, 96, 60, 20), GTextAlignmentCenter, GColorBlack);
   text(ctx, "UTC", FONT_KEY_GOTHIC_14_BOLD, GRect(194, 114, 50, 16), GTextAlignmentCenter, GColorDarkGreen);
   if (tempbuf[0])
     text(ctx, tempbuf, FONT_KEY_GOTHIC_18_BOLD, GRect(202, 134, 50, 22), GTextAlignmentCenter, GColorBlack);
@@ -139,8 +135,7 @@ void hud_draw_status(GContext *ctx) {
 
   // Bottom corners, no bar: UTC left, weather right. The scope stays whole.
   text(ctx, "UTC", FONT_KEY_GOTHIC_14_BOLD, GRect(4, 186, 40, 16), GTextAlignmentLeft, GColorDarkGreen);
-  graphics_context_set_text_color(ctx, GColorBlack);
-  graphics_draw_text(ctx, utime, f20, GRect(2, 202, 60, 20), GTextOverflowModeFill, GTextAlignmentLeft, NULL);
+  draw_text_boxed(ctx, utime, f20, GRect(2, 202, 60, 20), GTextAlignmentLeft, GColorBlack);
   if (tempbuf[0])
     text(ctx, tempbuf, FONT_KEY_GOTHIC_18_BOLD, GRect(144, 182, 54, 22), GTextAlignmentRight, GColorBlack);
   text(ctx, g_state.conditions, FONT_KEY_GOTHIC_18_BOLD, GRect(138, 202, 60, 22), GTextAlignmentRight, GColorBlack);

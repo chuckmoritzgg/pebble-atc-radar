@@ -10,13 +10,13 @@
 #define SCR_W 260
 #define SCR_H 260
 #define CX 130
-#define CY 152
-#define RADAR_R_MAX 70
+#define CY 146
+#define RADAR_R_MAX 80
 #else
 // emery: 200 x 228 rectangular
 #define SCR_W 200
 #define SCR_H 228
 #define CX 100
 #define CY 126
-#define RADAR_R_MAX 68
+#define RADAR_R_MAX 78
 #endif

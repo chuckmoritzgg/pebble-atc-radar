@@ -1,10 +1,12 @@
 // main.c — ATC Radar watchface: window, layers and system event wiring.
 //
-//   bg layer     rivers, ICAO code, local time and date
+//   bg layer     rivers
 //   rwy layer    runways of the nearest aerodrome
 //   scope layer  range rings, sweep and ghost targets
 //   blip layer   hour and minute hands, drawn as radar blips
-//   hud layer    battery, Bluetooth, steps, heart rate, weather, UTC
+//   hud layer    clock, ICAO, date, battery, Bluetooth, steps, heart rate,
+//                weather, UTC (on white boxes, over the scope), then the
+//                hand callsign labels on top of everything
 #include <pebble.h>
 #include "hud.h"
 #include "map.h"
@@ -134,12 +136,15 @@ static void bg_layer_draw(Layer *layer, GContext *ctx) {
   graphics_context_set_fill_color(ctx, GColorWhite);
   graphics_fill_rect(ctx, layer_get_bounds(layer), 0, GCornerNone);
   map_draw_rivers(ctx);
-  hud_draw_header(ctx);
 }
 static void rwy_layer_draw(Layer *layer, GContext *ctx)   { map_draw_runways(ctx); }
 static void scope_layer_draw(Layer *layer, GContext *ctx) { radar_draw_scope(ctx); }
 static void blip_layer_draw(Layer *layer, GContext *ctx)  { radar_draw_hands(ctx); }
-static void hud_layer_draw(Layer *layer, GContext *ctx)   { hud_draw_status(ctx); }
+static void hud_layer_draw(Layer *layer, GContext *ctx) {
+  hud_draw_header(ctx);
+  hud_draw_status(ctx);
+  radar_draw_hand_labels(ctx);
+}
 
 static Layer *add_layer(Layer *root, GRect b, LayerUpdateProc proc) {
   Layer *l = layer_create(b);

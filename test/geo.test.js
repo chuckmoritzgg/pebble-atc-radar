@@ -158,56 +158,35 @@ test('traffic is encoded relative to the airport, nearest first', function() {
   assert.strictEqual(bytes[1 + 14 + 5] | (bytes[1 + 14 + 6] << 8), 0);   // ground
 });
 
-test('rivers: rate limit is named, then fetched once and kept', function() {
+test('rivers: the Rhine near EDDL comes from bundled data, smooth, no network', function() {
   var Module = require('module'), orig = Module._load;
   var keys = { AIRPORT_ICAO: 1, AIRPORT_RANGE: 2, RUNWAYS: 3, RIVERS: 4, AIRPORT_STATUS: 5 };
   Module._load = function(req) { if (req === 'message_keys') return keys; return orig.apply(this, arguments); };
-  var sent = [], store = {}, requests = 0, busy = true;
+  var sent = [], store = {}, requests = 0;
   global.localStorage = { getItem: function(k) { return store[k] || null; }, setItem: function(k, v) { store[k] = v; } };
   global.Pebble = { sendAppMessage: function(d, ok) { sent.push(d); ok(); } };
-  global.setTimeout = function(fn, ms) { if (ms < 1000) fn(); return 0; };   // skip the long timeout timers
-  global.clearTimeout = function() {};
-  // A fake Overpass: an overloaded server's HTML page while busy, else a
-  // north-south river 2 km west of EDDL clipped to the requested bbox.
   global.XMLHttpRequest = function() {};
-  XMLHttpRequest.prototype.open = function(m, url) { this.url = decodeURIComponent(url.split('data=')[1]); };
-  XMLHttpRequest.prototype.send = function() {
-    requests++;
-    this.status = 200;
-    if (busy) {
-      this.responseText = '<html><body><p><strong>Error</strong>: runtime error: open64: 0 Success ' +
-        '/osm3s_osm_base Dispatcher_Client::request_read_and_idx::rate_limited. Please check /api/status</p></body></html>';
-      this.onload();
-      return;
-    }
-    var b = /\(([\d.]+),([\d.]+),([\d.]+),([\d.]+)\);out/.exec(this.url).slice(1).map(Number);
-    var lon = 6.7668 - 2000 / (111195 * Math.cos(51.2895 * Math.PI / 180)), geom = [];
-    for (var lat = b[0]; lat <= b[2]; lat += 0.001) geom.push({ lat: lat, lon: lon });
-    this.responseText = JSON.stringify({ elements: [{ type: 'way', id: 1, geometry: geom }] });
-    this.onload();
-  };
+  XMLHttpRequest.prototype.open = function() {};
+  XMLHttpRequest.prototype.send = function() { requests++; };
   var airport = require(path.join(__dirname, '../src/pkjs/airport.js'));
+  var rivers = require(path.join(__dirname, '../src/pkjs/rivers.js'));
   Module._load = orig;
-  function lastStatus() {
-    var st = sent.filter(function(d) { return d[keys.AIRPORT_STATUS] !== undefined; }).pop();
-    return st && st[keys.AIRPORT_STATUS];
-  }
-  function maps() { return sent.filter(function(d) { return d[keys.RIVERS]; }); }
+
+  // Polyline decoding matches the reference example
+  assert.deepStrictEqual(rivers.decode('_p~iF~ps|U_ulLnnqC_mqNvxq`@').map(function(p) { return p.map(function(v) { return Math.round(v * 1e3) / 1e3; }); }),
+    [[385, -1202], [407, -1209.5], [432.52, -1264.53]]);  // the 1e-5 example read at 1e-4
 
   airport.update({ lat: 51.20, lon: 7.00 }, true);
-  assert.strictEqual(requests, 3, 'one request per server');
-  assert.strictEqual(lastStatus(), 'RIV RATE LIMIT 5m');
-  assert.strictEqual(maps()[0][keys.AIRPORT_ICAO], 'EDDL');   // airport shows anyway
-
-  busy = false;
-  airport.update({ lat: 51.20, lon: 7.00 }, true);
-  assert.strictEqual(requests, 4);
-  assert(maps().pop()[keys.RIVERS][0] >= 1, 'river reached the watch');
-  assert.strictEqual(lastStatus(), '');
-
-  airport.update({ lat: 51.20, lon: 7.00 }, true);           // e.g. a settings change
-  assert.strictEqual(requests, 4, 'rivers came from the phone cache');
-  assert(maps().pop()[keys.RIVERS][0] >= 1);
+  assert.strictEqual(requests, 0, 'no network');
+  var map = sent.filter(function(d) { return d[keys.RIVERS]; }).pop();
+  assert.strictEqual(map[keys.AIRPORT_ICAO], 'EDDL');
+  assert(map[keys.RIVERS][0] >= 1, 'the Rhine reached the watch');
+  assert(map[keys.RIVERS].length <= 560);
+  // The Rhine passes ~3-5 km west of EDDL: some river point lies there
+  var ad = { lat: 51.2895, lon: 6.7668, icao: 'EDDL' };
+  var lines = rivers.near(ad, 10000);
+  assert(lines.some(function(l) { return l.some(function(p) { return p.x < -1500 && p.x > -8000 && Math.abs(p.y) < 3000; }); }),
+    'Rhine west of EDDL');
 });
 
 var failed = 0;

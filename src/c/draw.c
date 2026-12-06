@@ -130,3 +130,17 @@ void draw_bt_icon(GContext *ctx, int x, int y, GColor col) {
   graphics_draw_line(ctx, bot, rbot);     // lower arrowhead
   graphics_draw_line(ctx, rbot, ltop);    // ...crossing up to the left
 }
+
+void draw_text_boxed(GContext *ctx, const char *s, GFont font, GRect r, GTextAlignment align, GColor col) {
+  if (!s || !s[0]) return;
+  GSize sz = graphics_text_layout_get_content_size(s, font, r, GTextOverflowModeFill, align);
+  int x = r.origin.x;
+  if (align == GTextAlignmentCenter)     x += (r.size.w - sz.w) / 2;
+  else if (align == GTextAlignmentRight) x += r.size.w - sz.w;
+  // System fonts leave a few empty pixels above the glyphs; skip them.
+  int top = sz.h > 30 ? 6 : 3;
+  graphics_context_set_fill_color(ctx, GColorWhite);
+  graphics_fill_rect(ctx, GRect(x - 2, r.origin.y + top, sz.w + 4, sz.h - top + 1), 2, GCornersAll);
+  graphics_context_set_text_color(ctx, col);
+  graphics_draw_text(ctx, s, font, r, GTextOverflowModeFill, align, NULL);
+}

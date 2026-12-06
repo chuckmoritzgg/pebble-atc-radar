@@ -162,22 +162,37 @@ void radar_draw_hands(GContext *ctx) {
   draw_blip(ctx, hr_pt,  hr_vec,  GColorDarkCandyAppleRed);
   draw_blip(ctx, min_pt, min_vec, GColorOxfordBlue);
 
-  // Callsign labels beside each blip: DLH + hour, KLM + minute
+  graphics_context_set_fill_color(ctx, GColorJaegerGreen);
+  graphics_fill_circle(ctx, GPoint(CX, CY), 4);
+  graphics_context_set_fill_color(ctx, GColorWhite);
+  graphics_fill_circle(ctx, GPoint(CX, CY), 2);
+}
+
+// Keeps a label box on the screen
+static GRect on_screen(GRect r) {
+  if (r.origin.x < 2) r.origin.x = 2;
+  if (r.origin.x + r.size.w > SCR_W - 2) r.origin.x = SCR_W - 2 - r.size.w;
+  if (r.origin.y < 0) r.origin.y = 0;
+  if (r.origin.y + r.size.h > SCR_H) r.origin.y = SCR_H - r.size.h;
+  return r;
+}
+
+// Callsign labels beside each hand blip: DLH + hour, KLM + minute. Drawn
+// last, over the corner readouts, so nothing hides them.
+void radar_draw_hand_labels(GContext *ctx) {
+  const struct tm *now = &g_state.now;
+  int hr_ang  = (now->tm_hour % 12) * 30 + now->tm_min / 2;
+  int min_ang = now->tm_min * 6;
+  GPoint hr_pt  = polar(CX, CY, 50 * RADAR_R_MAX / 100, hr_ang);
+  GPoint min_pt = polar(CX, CY, 84 * RADAR_R_MAX / 100, min_ang);
   GFont f14 = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
   char hcall[8], mcall[8];
   snprintf(hcall, sizeof(hcall), "DLH%02d", now->tm_hour % 100);
   snprintf(mcall, sizeof(mcall), "KLM%02d", now->tm_min % 100);
   GPoint htxt = polar(hr_pt.x,  hr_pt.y,  17, hr_ang + 90);
   GPoint mtxt = polar(min_pt.x, min_pt.y, 17, min_ang + 90);
-  graphics_context_set_text_color(ctx, GColorDarkCandyAppleRed);
-  graphics_draw_text(ctx, hcall, f14, GRect(htxt.x - 20, htxt.y - 9, 40, 16),
-                     GTextOverflowModeFill, GTextAlignmentCenter, NULL);
-  graphics_context_set_text_color(ctx, GColorOxfordBlue);
-  graphics_draw_text(ctx, mcall, f14, GRect(mtxt.x - 20, mtxt.y - 9, 40, 16),
-                     GTextOverflowModeFill, GTextAlignmentCenter, NULL);
-
-  graphics_context_set_fill_color(ctx, GColorJaegerGreen);
-  graphics_fill_circle(ctx, GPoint(CX, CY), 4);
-  graphics_context_set_fill_color(ctx, GColorWhite);
-  graphics_fill_circle(ctx, GPoint(CX, CY), 2);
+  draw_text_boxed(ctx, hcall, f14, on_screen(GRect(htxt.x - 20, htxt.y - 9, 40, 16)),
+                  GTextAlignmentCenter, GColorDarkCandyAppleRed);
+  draw_text_boxed(ctx, mcall, f14, on_screen(GRect(mtxt.x - 20, mtxt.y - 9, 40, 16)),
+                  GTextAlignmentCenter, GColorOxfordBlue);
 }

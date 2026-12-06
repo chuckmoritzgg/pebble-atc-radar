@@ -17,4 +17,6 @@ void fill_rect_alpha(GContext *ctx, GRect r, GColor col, AlphaLevel alpha);
 
 void draw_battery_icon(GContext *ctx, GRect r, int pct, bool charging);
 void draw_steps_icon(GContext *ctx, int x, int y, GColor col);
+// Text on a tight white box, so it reads over the scope behind it.
+void draw_text_boxed(GContext *ctx, const char *s, GFont font, GRect r, GTextAlignment align, GColor col);
 void draw_bt_icon(GContext *ctx, int x, int y, GColor col);
