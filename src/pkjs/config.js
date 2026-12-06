@@ -46,16 +46,6 @@ module.exports = [
           { label: 'For 15 seconds after a wrist flick', value: '1' },
           { label: 'Never', value: '2' }
         ]
-      },
-      {
-        type: 'slider',
-        messageKey: 'TARGET_TTL',
-        label: 'Target fade (seconds)',
-        description: 'Targets are real aircraft from ADS-B, painted as the sweep passes.',
-        defaultValue: 7,
-        min: 2,
-        max: 20,
-        step: 1
       }
     ]
   },

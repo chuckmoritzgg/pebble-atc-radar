@@ -11,6 +11,7 @@ var settings = require('./settings');
 
 var OVERPASS_URLS = [
   'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter'
 ];
 var MOVE_THRESHOLD_M = 2000;              // look again after moving 2 km
@@ -49,6 +50,7 @@ function overpass(query, callback, urlIndex) {
     if (done) return;
     if (xhr.status !== 200) { fail('HTTP ' + xhr.status); return; }
     var data;
+    console.log('Overpass reply: ' + (xhr.responseText || '').length + ' chars');
     try { data = JSON.parse(xhr.responseText); }
     catch (e) {
       console.log('Overpass reply was not JSON (' + (xhr.responseText || '').length + ' chars): ' +
@@ -73,9 +75,11 @@ function bboxAround(lat, lon, halfM) {
 // Rivers around the airport, clipped by the server to the scope's square.
 function riverQuery(ad, rangeNm) {
   var half = Math.min(rangeNm * geo.M_PER_NM * 1.5, 40000);
+  // "skel" drops the tags (the Rhine carries its name in dozens of
+  // languages), which keeps the reply small for the phone.
   return '[out:json][timeout:25];' +
          'way["waterway"="river"](' + bboxAround(ad.lat, ad.lon, half) + ');' +
-         'out geom(' + bboxAround(ad.lat, ad.lon, half) + ');';
+         'out skel geom(' + bboxAround(ad.lat, ad.lon, half) + ');';
 }
 
 // Fallback when the bundled list has no runway positions for an airport.
@@ -153,12 +157,16 @@ function addRivers(entry, ad, runways, rangeSetting) {
       entry.riversOk = false;
       entry.riverTry = Date.now();
       saveCache(entry);
+      sendStatus('RIV ' + lastError);   // shown small under the ICAO code
       return;
     }
-    entry.map = buildMap(ad, runways, riversFrom(ad, res.elements), rangeSetting);
+    var lines = riversFrom(ad, res.elements);
+    console.log('Rivers: ' + lines.length + ' ways');
+    entry.map = buildMap(ad, runways, lines, rangeSetting);
     entry.riversOk = true;
     saveCache(entry);
     sendMap(entry.map);
+    sendStatus(lines.length ? '' : 'NO RIVER');
   });
 }
 

@@ -56,13 +56,15 @@ void hud_draw_header(GContext *ctx) {
   graphics_draw_text(ctx, ltime, s_clock_font, CLOCK_RECT,
                      GTextOverflowModeFill, GTextAlignmentCenter, NULL);
 
-  // ICAO code, or the lookup status until the phone has found an airport
-  const char *icao = map_has_airport() ? map_icao()
-                   : (map_status()[0] != '\0' ? map_status() : map_icao());
-  text(ctx, icao, map_has_airport() ? FONT_KEY_GOTHIC_28_BOLD : FONT_KEY_GOTHIC_18_BOLD,
-       map_has_airport() ? ICAO_RECT : GRect(ICAO_RECT.origin.x, ICAO_RECT.origin.y + 6,
-                                             ICAO_RECT.size.w, 22),
-       ICAO_ALIGN, GColorOxfordBlue);
+  // ICAO code, or the lookup status until the phone has found an airport.
+  // Once there is an airport, a status (e.g. a failed river lookup) shows
+  // small underneath.
+  if (map_has_airport()) {
+    text(ctx, map_icao(), FONT_KEY_GOTHIC_28_BOLD, ICAO_RECT, ICAO_ALIGN, GColorCobaltBlue);
+  } else {
+    text(ctx, map_status()[0] ? map_status() : map_icao(), FONT_KEY_GOTHIC_18_BOLD,
+         GRect(ICAO_RECT.origin.x, ICAO_RECT.origin.y + 6, ICAO_RECT.size.w, 22), ICAO_ALIGN, GColorCobaltBlue);
+  }
 
   int m = g_state.now.tm_mon;
   if (m < 0 || m > 11) m = 0;
@@ -95,6 +97,13 @@ void hud_draw_status(GContext *ctx) {
   format_utc(utime, sizeof(utime));
 
   GColor steps_col = g_state.steps >= g_state.steps_goal ? GColorIslamicGreen : GColorBlack;
+
+  // Map status (e.g. "RIV TIMEOUT") on the scope, lower left
+  if (map_has_airport() && map_status()[0]) {
+    GPoint p = polar(CX, CY, RADAR_R_MAX - 18, 205);
+    text(ctx, map_status(), FONT_KEY_GOTHIC_14_BOLD, GRect(p.x - 30, p.y - 9, 76, 16),
+         GTextAlignmentLeft, GColorDarkGray);
+  }
   GFont  f20 = fonts_get_system_font(FONT_KEY_LECO_20_BOLD_NUMBERS);
 
 #if defined(PBL_ROUND)

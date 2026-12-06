@@ -30,7 +30,7 @@
 #define MAX_RANGE_NM     40
 
 static char    s_icao[8] = "----";
-static char    s_status[12] = "";
+static char    s_status[20] = "";
 static int     s_range_nm = DEFAULT_RANGE_NM;
 static uint8_t s_rwy[RUNWAY_BLOB_MAX];
 static int     s_rwy_len = 0;
@@ -198,27 +198,82 @@ static void draw_extension(GContext *ctx, GPoint thr, int ux, int uy) {
   }
 }
 
-static void draw_designator(GContext *ctx, const uint8_t *src, GPoint thr, int ux, int uy) {
+// Runway numbers: placed beyond each threshold, trying a few spots until one
+// does not overlap a number already placed.
+#define MAX_LABELS 24
+static GRect s_labels[MAX_LABELS];
+static int   s_label_n;
+
+static bool overlaps(GRect a, GRect b) {
+  return a.origin.x < b.origin.x + b.size.w && b.origin.x < a.origin.x + a.size.w &&
+         a.origin.y < b.origin.y + b.size.h && b.origin.y < a.origin.y + a.size.h;
+}
+
+// side: +1 or -1, which side of the extension to try first (away from the
+// other runways).
+static void draw_designator(GContext *ctx, const uint8_t *src, GPoint thr, int ux, int uy, int side) {
   char id[4];
   memcpy(id, src, 3);
   id[3] = '\0';
   if (id[0] == '\0') return;
-  // Beyond the threshold, nudged sideways so it does not sit on the extension.
-  int x = thr.x + ux * 12 / 1024 - uy * 9 / 1024;
-  int y = thr.y + uy * 12 / 1024 + ux * 9 / 1024;
+  static const int along[] = { 12, 12, 24, 24, 36, 36 };
+  static const int across[] = { 9, -9, 9, -9, 9, -9 };
+  GRect box = GRect(0, 0, 0, 0);
+  for (int i = 0; i < 6; i++) {
+    int a = along[i], c = across[i] * side;
+    int x = thr.x + (ux * a - uy * c) / 1024;
+    int y = thr.y + (uy * a + ux * c) / 1024;
+    box = GRect(x - 11, y - 6, 22, 12);
+    bool clear = true;
+    for (int k = 0; k < s_label_n; k++) if (overlaps(box, s_labels[k])) { clear = false; break; }
+    if (clear) break;
+  }
+  if (s_label_n < MAX_LABELS) s_labels[s_label_n++] = box;
   graphics_context_set_text_color(ctx, GColorBlack);
   graphics_draw_text(ctx, id, fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD),
-                     GRect(x - 14, y - 10, 28, 16),
+                     GRect(box.origin.x - 3, box.origin.y - 4, 28, 16),
                      GTextOverflowModeFill, GTextAlignmentCenter, NULL);
 }
+
+#define MIN_AIRPORT_PX 30   // the longest runway is never drawn shorter
 
 void map_draw_runways(GContext *ctx) {
   if (s_rwy_len < 1) return;
   int count = s_rwy[0];
-  for (int r = 0; r < count && 1 + (r + 1) * RUNWAY_REC_LEN <= s_rwy_len; r++) {
+  if (count * RUNWAY_REC_LEN + 1 > s_rwy_len) count = (s_rwy_len - 1) / RUNWAY_REC_LEN;
+  if (count > MAX_RUNWAYS) count = MAX_RUNWAYS;
+  GPoint ends[MAX_RUNWAYS][2];
+
+  // Screen positions, and the longest runway for the minimum size
+  GPoint arp = to_screen(0, 0);
+  int longest = 0;
+  for (int r = 0; r < count; r++) {
     const uint8_t *rec = s_rwy + 1 + r * RUNWAY_REC_LEN;
-    GPoint p1 = to_screen(rd16(rec),     rd16(rec + 2));
-    GPoint p2 = to_screen(rd16(rec + 4), rd16(rec + 6));
+    ends[r][0] = to_screen(rd16(rec),     rd16(rec + 2));
+    ends[r][1] = to_screen(rd16(rec + 4), rd16(rec + 6));
+    int dx = ends[r][1].x - ends[r][0].x, dy = ends[r][1].y - ends[r][0].y;
+    int len = isqrt32((int32_t)dx * dx + (int32_t)dy * dy);
+    if (len > longest) longest = len;
+  }
+  // Zoomed out: scale the airport up around its reference point.
+  int scale_num = 1, scale_den = 1;
+  if (longest > 0 && longest < MIN_AIRPORT_PX) { scale_num = MIN_AIRPORT_PX; scale_den = longest; }
+  else if (longest == 0) { scale_num = 0; }
+  int cxs = 0, cys = 0;
+  for (int r = 0; r < count; r++) {
+    for (int e = 0; e < 2; e++) {
+      ends[r][e].x = arp.x + (ends[r][e].x - arp.x) * scale_num / scale_den;
+      ends[r][e].y = arp.y + (ends[r][e].y - arp.y) * scale_num / scale_den;
+      cxs += ends[r][e].x; cys += ends[r][e].y;
+    }
+  }
+  GPoint centre = count ? GPoint(cxs / (2 * count), cys / (2 * count)) : arp;
+  bool zoomed = scale_num > scale_den;
+
+  s_label_n = 0;
+  for (int r = 0; r < count; r++) {
+    const uint8_t *rec = s_rwy + 1 + r * RUNWAY_REC_LEN;
+    GPoint p1 = ends[r][0], p2 = ends[r][1];
     int width_m = rec[8];
 
     int dx = p2.x - p1.x, dy = p2.y - p1.y;
@@ -226,10 +281,9 @@ void map_draw_runways(GContext *ctx) {
     if (len < 1) len = 1;
     int ux = dx * 1024 / len, uy = dy * 1024 / len;   // along the runway, p1 -> p2
 
-    // Half width in px: real width, but never thinner than 2 px so it reads.
-    int hw = width_m * RADAR_R_MAX / (2 * 1852 * s_range_nm);
-    if (hw < 1) hw = 1;
-    if (len >= 16 && hw < 2) hw = 2;
+    // Half width in px: real width, at least 2 px so it reads, at most 4.
+    int hw = zoomed ? 2 : width_m * RADAR_R_MAX / (2 * 1852 * s_range_nm);
+    if (hw < 2) hw = 2;
     if (hw > 4) hw = 4;
 
     // Runway: a solid dark strip with a dashed white centre line.
@@ -237,21 +291,23 @@ void map_draw_runways(GContext *ctx) {
     graphics_context_set_stroke_width(ctx, 2 * hw + 1);
     graphics_draw_line(ctx, p1, p2);
     graphics_context_set_stroke_width(ctx, 1);
-    if (hw >= 2) {
-      for (int s = 3; s + 4 < len - 3; s += 7) {
-        draw_line_alpha(ctx,
-          GPoint(p1.x + ux * s / 1024,       p1.y + uy * s / 1024),
-          GPoint(p1.x + ux * (s + 4) / 1024, p1.y + uy * (s + 4) / 1024),
-          GColorWhite, ALPHA_100);
-      }
+    for (int s = 3; s + 4 < len - 3; s += 7) {
+      draw_line_alpha(ctx,
+        GPoint(p1.x + ux * s / 1024,       p1.y + uy * s / 1024),
+        GPoint(p1.x + ux * (s + 4) / 1024, p1.y + uy * (s + 4) / 1024),
+        GColorWhite, ALPHA_100);
     }
-    // Extended centre lines, outward from each threshold
-    // At wide ranges the runways are tiny: skip extensions and numbers.
-    if (len < 16) continue;
-    draw_extension(ctx, p1, -ux, -uy);
-    draw_extension(ctx, p2,  ux,  uy);
-    // Designators: end 1's number is painted at p1, end 2's at p2
-    draw_designator(ctx, rec + 9,  p1, -ux, -uy);
-    draw_designator(ctx, rec + 12, p2,  ux,  uy);
+
+    // Extended centre lines only at true scale; numbers always.
+    if (!zoomed) {
+      draw_extension(ctx, p1, -ux, -uy);
+      draw_extension(ctx, p2,  ux,  uy);
+    }
+    // Put numbers on the side away from the other runways.
+    int mx = (p1.x + p2.x) / 2 - centre.x, my = (p1.y + p2.y) / 2 - centre.y;
+    int cross = mx * (-uy) + my * ux;      // >0: runway lies to the left of its direction
+    int side = cross >= 0 ? 1 : -1;
+    draw_designator(ctx, rec + 9,  p1, -ux, -uy, -side);
+    draw_designator(ctx, rec + 12, p2,  ux,  uy,  side);
   }
 }

@@ -12,16 +12,17 @@ Platforms: **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).
   for cockpit displays (bundled as a custom font, SIL Open Font License).
 - **ICAO code** of the nearest large or medium airport, under the clock
   (NO GPS until the phone has a position fix).
-- **Runways** with thresholds, centre lines, extended centre lines and
-  designators (e.g. 05R / 23L), to scale.
+- **Runways** with centre lines, extended centre lines and designators
+  (e.g. 05R / 23L) placed so they never overlap, to scale; when zoomed out
+  the airport keeps a minimum size.
 - **Range rings**. The range fits the runways automatically, or is set to
   5, 10, 20 or 40 NM in the settings.
 - **Rivers** near the airport, in blue, clipped to the scope.
-- **Hour and minute hands** as radar blips with callsigns.
-- **Radar sweep** painting **real aircraft** from live ADS-B data, each with
-  a track vector, callsign and flight level, fading after the sweep passes.
-  The sweep runs always, never, or for 15 seconds after a wrist flick (the
-  default, to save battery).
+- **Hour and minute hands** as radar blips labelled DLH + hour and KLM + minute.
+- **Real aircraft** from live ADS-B data, always shown, each with a track
+  vector, callsign and flight level. Refreshed every minute, or every 10
+  seconds while the radar sweep runs. The sweep runs always, never, or for
+  15 seconds after a wrist flick (the default, to save battery).
 - Local time and date, UTC, battery, Bluetooth, steps (green once the daily
   goal is reached), heart rate, weather and town.
 
@@ -40,8 +41,7 @@ All lookups run on the phone (PebbleKit JS) and need no API keys.
   [Overpass API](https://overpass-api.de), looked up once per airport and
   retried every 30 minutes if it fails. The watch keeps the last map.
 - **Traffic**: [adsb.lol](https://adsb.lol) with
-  [airplanes.live](https://airplanes.live) as a fallback, fetched every 10
-  seconds while the sweep is showing.
+  [airplanes.live](https://airplanes.live) as a fallback.
 - **Town name**: OpenStreetMap Nominatim.
 
 River data © OpenStreetMap contributors, ODbL. Traffic data from adsb.lol (ODbL).
@@ -49,8 +49,7 @@ River data © OpenStreetMap contributors, ODbL. Traffic data from adsb.lol (ODbL
 ## Settings
 
 Open the watchface's settings in the Pebble app to choose large or medium
-airports, the radar range, the sweep mode, how long targets take to fade, and
-your daily step goal. (Watchfaces do not get
+airports, the radar range, the sweep mode and your daily step goal. (Watchfaces do not get
 button presses, so there is no on-watch menu.)
 
 ## Code layout

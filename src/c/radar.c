@@ -1,8 +1,8 @@
 // radar.c
 //
 // Traffic comes from the phone (live ADS-B, see src/pkjs/traffic.js) as
-// positions around the airport. A target only shows once the sweep passes
-// its bearing, then fades over the "target fade" time, like a real scope.
+// positions around the airport. Every aircraft is always shown at its last
+// reported position; the sweep is decoration on top.
 #include "radar.h"
 #include "draw.h"
 #include "layout.h"
@@ -19,22 +19,13 @@ typedef struct {
   char     call[8];
 } Traffic;
 
-typedef struct {
-  GPoint pos;
-  int    track_deg;
-  int    level;
-  int    ttl;
-  char   call[8];
-} Paint;
-
 static Traffic s_traffic[MAX_TRAFFIC];
 static int     s_traffic_n = 0;
-static Paint   s_paint[MAX_TRAFFIC];
-static int     s_prev_sweep = -1;
+static time_t  s_traffic_time = 0;
+#define TRAFFIC_STALE_S 150     // drop traffic the phone has not refreshed
 
 void radar_clear_targets(void) {
-  memset(s_paint, 0, sizeof(s_paint));
-  s_prev_sweep = -1;
+  s_traffic_n = 0;
 }
 
 bool radar_update_traffic(DictionaryIterator *iter) {
@@ -54,6 +45,7 @@ bool radar_update_traffic(DictionaryIterator *iter) {
     s_traffic[i].call[7] = '\0';
   }
   s_traffic_n = n;
+  s_traffic_time = time(NULL);
   return true;
 }
 
@@ -108,72 +100,37 @@ static void draw_sweep(GContext *ctx, int sweep_deg) {
   graphics_context_set_stroke_width(ctx, 1);
 }
 
-static int bearing_deg(GPoint p) {
-  int dx = p.x - CX, dy = p.y - CY;
-  int32_t a = atan2_lookup(dx, -dy);            // clockwise from north
-  return (int)((a * 360 / TRIG_MAX_ANGLE) % 360);
-}
-
-// Paint every aircraft whose bearing the sweep passed since the last frame.
-static void paint_targets(int sweep_deg) {
-  if (s_prev_sweep >= 0) {
-    for (int i = 0; i < s_traffic_n; i++) {
-      GPoint p = map_to_screen(s_traffic[i].x10 * 10, s_traffic[i].y10 * 10);
-      int dx = p.x - CX, dy = p.y - CY;
-      if (dx * dx + dy * dy > RADAR_R_MAX * RADAR_R_MAX) continue;
-      int az = bearing_deg(p);
-      int prev = s_prev_sweep;
-      bool crossed = (sweep_deg >= prev) ? (az >= prev && az < sweep_deg)
-                                         : (az >= prev || az < sweep_deg);
-      if (!crossed) continue;
-      s_paint[i].pos       = p;
-      s_paint[i].track_deg = s_traffic[i].track * 360 / 256;
-      s_paint[i].level     = s_traffic[i].level;
-      s_paint[i].ttl       = g_state.target_ttl;
-      memcpy(s_paint[i].call, s_traffic[i].call, sizeof(s_paint[i].call));
-    }
-  }
-  s_prev_sweep = sweep_deg;
-}
-
 static void draw_targets(GContext *ctx) {
+  if (s_traffic_n == 0) return;
+  if (time(NULL) - s_traffic_time > TRAFFIC_STALE_S) { s_traffic_n = 0; return; }
   GFont f14 = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
-  for (int i = 0; i < MAX_TRAFFIC; i++) {
-    Paint *t = &s_paint[i];
-    if (t->ttl <= 0) continue;
-    // Fade over the target fade time: full, then lighter steps.
-    int        age = (g_state.target_ttl - t->ttl) * 100 / (g_state.target_ttl > 0 ? g_state.target_ttl : 1);
-    AlphaLevel al = (age < 40) ? ALPHA_100 :
-                    (age < 70) ? ALPHA_75  :
-                    (age < 85) ? ALPHA_50  : ALPHA_25;
-    GPoint p = t->pos;
-    fill_rect_alpha(ctx, GRect(p.x - 2, p.y - 2, 5, 5), GColorIslamicGreen, al);
-    if (al == ALPHA_100 || al == ALPHA_75) {
-      // Track vector and data block: callsign over flight level
-      draw_line_alpha(ctx, p, polar(p.x, p.y, 9, t->track_deg), GColorIslamicGreen, ALPHA_100);
-      char lvl[8];
-      if (t->level > 0) snprintf(lvl, sizeof(lvl), "%03d", t->level % 1000);
-      else              snprintf(lvl, sizeof(lvl), "GND");
-      graphics_context_set_text_color(ctx, GColorBlack);
-      graphics_draw_text(ctx, t->call, f14, GRect(p.x + 4, p.y - 14, 50, 16),
-                         GTextOverflowModeFill, GTextAlignmentLeft, NULL);
-      graphics_draw_text(ctx, lvl, f14, GRect(p.x + 4, p.y - 2, 50, 16),
-                         GTextOverflowModeFill, GTextAlignmentLeft, NULL);
-    }
-    t->ttl--;
+  for (int i = 0; i < s_traffic_n; i++) {
+    const Traffic *t = &s_traffic[i];
+    GPoint p = map_to_screen(t->x10 * 10, t->y10 * 10);
+    int dx = p.x - CX, dy = p.y - CY;
+    if (dx * dx + dy * dy > RADAR_R_MAX * RADAR_R_MAX) continue;
+    // Target, track vector, and data block: callsign over flight level
+    graphics_context_set_fill_color(ctx, GColorIslamicGreen);
+    graphics_fill_rect(ctx, GRect(p.x - 2, p.y - 2, 5, 5), 0, GCornerNone);
+    graphics_context_set_stroke_color(ctx, GColorIslamicGreen);
+    graphics_context_set_stroke_width(ctx, 2);
+    graphics_draw_line(ctx, p, polar(p.x, p.y, 10, t->track * 360 / 256));
+    graphics_context_set_stroke_width(ctx, 1);
+    char lvl[8];
+    if (t->level > 0) snprintf(lvl, sizeof(lvl), "%03d", t->level % 1000);
+    else              snprintf(lvl, sizeof(lvl), "GND");
+    graphics_context_set_text_color(ctx, GColorBlack);
+    graphics_draw_text(ctx, t->call, f14, GRect(p.x + 4, p.y - 14, 50, 16),
+                       GTextOverflowModeFill, GTextAlignmentLeft, NULL);
+    graphics_draw_text(ctx, lvl, f14, GRect(p.x + 4, p.y - 2, 50, 16),
+                       GTextOverflowModeFill, GTextAlignmentLeft, NULL);
   }
 }
 
 void radar_draw_scope(GContext *ctx) {
   draw_rings(ctx);
-  if (state_sweep_visible()) {
-    int sweep_deg = g_state.now.tm_sec * 6;
-    draw_sweep(ctx, sweep_deg);
-    paint_targets(sweep_deg);
-    draw_targets(ctx);
-  } else {
-    s_prev_sweep = -1;
-  }
+  if (state_sweep_visible()) draw_sweep(ctx, g_state.now.tm_sec * 6);
+  draw_targets(ctx);
 }
 
 static void draw_blip(GContext *ctx, GPoint p, GPoint vec, GColor col) {
@@ -202,6 +159,20 @@ void radar_draw_hands(GContext *ctx) {
   draw_dashed_bold_line(ctx, GPoint(CX, CY), min_pt, GColorOxfordBlue,        3, 6, 3);
   draw_blip(ctx, hr_pt,  hr_vec,  GColorDarkCandyAppleRed);
   draw_blip(ctx, min_pt, min_vec, GColorOxfordBlue);
+
+  // Callsign labels beside each blip: DLH + hour, KLM + minute
+  GFont f14 = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
+  char hcall[8], mcall[8];
+  snprintf(hcall, sizeof(hcall), "DLH%02d", now->tm_hour % 100);
+  snprintf(mcall, sizeof(mcall), "KLM%02d", now->tm_min % 100);
+  GPoint htxt = polar(hr_pt.x,  hr_pt.y,  17, hr_ang + 90);
+  GPoint mtxt = polar(min_pt.x, min_pt.y, 17, min_ang + 90);
+  graphics_context_set_text_color(ctx, GColorDarkCandyAppleRed);
+  graphics_draw_text(ctx, hcall, f14, GRect(htxt.x - 20, htxt.y - 9, 40, 16),
+                     GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+  graphics_context_set_text_color(ctx, GColorOxfordBlue);
+  graphics_draw_text(ctx, mcall, f14, GRect(mtxt.x - 20, mtxt.y - 9, 40, 16),
+                     GTextOverflowModeFill, GTextAlignmentCenter, NULL);
 
   graphics_context_set_fill_color(ctx, GColorJaegerGreen);
   graphics_fill_circle(ctx, GPoint(CX, CY), 4);

@@ -55,11 +55,11 @@ static void update_tick_subscription(void) {
 
 static void tick_handler(struct tm *t, TimeUnits changed) {
   g_state.now = *t;
-  // Fresh traffic every 10 s while the sweep is showing
-  if (s_tick_unit == SECOND_UNIT && state_sweep_visible() && t->tm_sec % 10 == 0) request_traffic();
+  // Fresh traffic every 10 s while the sweep is showing, else every minute
+  if (s_tick_unit == SECOND_UNIT) { if (t->tm_sec % 10 == 0) request_traffic(); }
+  else if (changed & MINUTE_UNIT) request_traffic();
   if (s_tick_unit == SECOND_UNIT && !state_sweep_visible()) {
-    // Flick sweep ran out: drop back to minute ticks and clear the scope.
-    radar_clear_targets();
+    // Flick sweep ran out: drop back to minute ticks.
     update_tick_subscription();
     layer_mark_dirty(s_scope_layer);
   }
@@ -82,7 +82,6 @@ static void apply_settings(void) {
   if (want_tap && !s_tap_subscribed)      accel_tap_service_subscribe(tap_handler);
   else if (!want_tap && s_tap_subscribed) accel_tap_service_unsubscribe();
   s_tap_subscribed = want_tap;
-  if (!state_sweep_visible()) radar_clear_targets();
   update_tick_subscription();
 }
 
@@ -205,7 +204,7 @@ static void init(void) {
   app_message_register_inbox_received(inbox_handler);
   app_message_register_inbox_dropped(inbox_dropped_handler);
   app_message_open(1024, 64);
-  if (state_sweep_visible()) request_traffic();
+  request_traffic();
 }
 
 static void deinit(void) {
