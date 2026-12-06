@@ -17,25 +17,50 @@ var MAX_CACHE_AGE_MS = 7 * 24 * 3600 * 1000;
 var RIVER_BYTES_MAX  = 560;             // keeps the whole map message under 1 KB
 var CACHE_KEY        = 'atc-radar-airport-v1';
 
+// Short status for the watch while there is no map yet, e.g. "SEARCH",
+// "NO APT" or "HTTP 429", so a failed lookup is visible on the wrist.
+function sendStatus(text) {
+  var dict = {};
+  dict[keys.AIRPORT_STATUS] = text;
+  messaging.send(dict);
+}
+
+var lastError = '';
+
+// GET, so no request body is needed (some phone JS runtimes drop it).
 function overpass(query, callback, urlIndex) {
   urlIndex = urlIndex || 0;
+  var url = OVERPASS_URLS[urlIndex] + '?data=' + encodeURIComponent(query);
   var xhr = new XMLHttpRequest();
-  xhr.open('POST', OVERPASS_URLS[urlIndex], true);
-  xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-  xhr.timeout = 30000;
-  function retry(reason) {
-    console.log('Overpass ' + OVERPASS_URLS[urlIndex] + ' failed: ' + reason);
-    if (urlIndex + 1 < OVERPASS_URLS.length) overpass(query, callback, urlIndex + 1);
-    else callback(null);
+  var done = false;
+  function finish(result) {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    callback(result);
   }
+  function retry(reason) {
+    if (done) return;
+    console.log('Overpass ' + OVERPASS_URLS[urlIndex] + ' failed: ' + reason);
+    lastError = reason;
+    if (urlIndex + 1 < OVERPASS_URLS.length) {
+      done = true;
+      clearTimeout(timer);
+      overpass(query, callback, urlIndex + 1);
+    } else {
+      finish(null);
+    }
+  }
+  // Not every runtime supports xhr.timeout, so keep our own timer too.
+  var timer = setTimeout(function() { retry('TIMEOUT'); }, 40000);
+  xhr.open('GET', url, true);
   xhr.onload = function() {
     if (xhr.status !== 200) { retry('HTTP ' + xhr.status); return; }
-    try { callback(JSON.parse(xhr.responseText)); }
-    catch (e) { retry('parse error'); }
+    try { finish(JSON.parse(xhr.responseText)); }
+    catch (e) { retry('BAD DATA'); }
   };
-  xhr.onerror = function() { retry('network error'); };
-  xhr.ontimeout = function() { retry('timeout'); };
-  xhr.send('data=' + encodeURIComponent(query));
+  xhr.onerror = function() { retry('NET ERR'); };
+  xhr.send();
 }
 
 function aerodromeQuery(lat, lon) {
@@ -64,9 +89,9 @@ function riverQuery(ad, rangeNm) {
          'out geom;';
 }
 
+// Radius of the scope on the watch, in px (RADAR_R_MAX in src/c/layout.h).
 function watchRadiusPx() {
-  var info = Pebble.getActiveWatchInfo ? Pebble.getActiveWatchInfo() : null;
-  return info && info.platform === 'gabbro' ? 116 : 92;
+  return 78;
 }
 
 function projectedRunways(ad, elements) {
@@ -134,11 +159,13 @@ function update(pos) {
   if (fresh || lookupRunning) return;
 
   lookupRunning = true;
+  if (!cache || !cache.map) sendStatus('SEARCH');
   overpass(aerodromeQuery(pos.lat, pos.lon), function(res) {
     var ad = res && geo.nearestAerodrome(res.elements, pos.lat, pos.lon);
     if (!ad) {
       lookupRunning = false;
-      console.log('No aerodrome with an ICAO code found nearby');
+      console.log(res ? 'No aerodrome with an ICAO code found nearby' : 'Aerodrome lookup failed');
+      if (!cache || !cache.map) sendStatus(res ? 'NO APT' : lastError);
       return;
     }
     if (cache && cache.map && cache.map.icao === ad.icao &&
@@ -150,7 +177,11 @@ function update(pos) {
       return;
     }
     overpass(runwayQuery(ad), function(rwRes) {
-      if (!rwRes) { lookupRunning = false; return; }
+      if (!rwRes) {
+        lookupRunning = false;
+        if (!cache || !cache.map) sendStatus(lastError);
+        return;
+      }
       var rangeNm = geo.rangeForRunways(projectedRunways(ad, rwRes.elements));
       overpass(riverQuery(ad, rangeNm), function(rvRes) {
         lookupRunning = false;
@@ -171,5 +202,5 @@ function resendCached() {
   if (cache && cache.map) sendMap(cache.map);
 }
 
-module.exports = { update: update, resendCached: resendCached, buildMap: buildMap,
+module.exports = { update: update, sendStatus: sendStatus, resendCached: resendCached, buildMap: buildMap,
                    runwayQuery: runwayQuery, riverQuery: riverQuery };

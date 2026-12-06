@@ -16,8 +16,27 @@ var CONDITION_CODES = [
   [/cloud/i, 'BKN'], [/clear|sunny|fair/i, 'CLR'], [/wind/i, 'WIND']
 ];
 
+// Plugin values may be plain strings or wrapped, e.g. { value: 'Cloudy' }.
+function textOf(v) {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'string' || typeof v === 'number') return String(v);
+  if (typeof v === 'object') {
+    var fields = ['value', 'text', 'shortText', 'longText', 'name', 'description'];
+    for (var i = 0; i < fields.length; i++) {
+      if (v[fields[i]] !== undefined && v[fields[i]] !== v) {
+        var t = textOf(v[fields[i]]);
+        if (t) return t;
+      }
+    }
+    for (var k in v) {
+      if (v.hasOwnProperty(k) && typeof v[k] === 'string' && v[k] && !/unit|icon|id/i.test(k)) return v[k];
+    }
+  }
+  return '';
+}
+
 function conditionCode(text) {
-  text = String(text || '');
+  text = textOf(text);
   for (var i = 0; i < CONDITION_CODES.length; i++) {
     if (CONDITION_CODES[i][0].test(text)) return CONDITION_CODES[i][1];
   }
@@ -61,11 +80,13 @@ function subscribePlugin() {
       if (!here || !here.properties) { sendStatus('NO WX'); return; }
       var temp = here.properties.temperature;
       var cond = here.properties.condition;
+      console.log('Weather plugin: ' + JSON.stringify(here.properties));
       var reading = temp && temp.numericValue;
       if (reading !== undefined && typeof reading !== 'object' && temp.unit) {
         reading = { value: reading, unit: temp.unit };
       }
-      sendWeather(toCelsius(reading), conditionCode(cond && cond.shortText));
+      var condText = cond && (cond.shortText !== undefined ? cond.shortText : cond);
+      sendWeather(toCelsius(reading), conditionCode(condText));
     },
     onError: function(err) {
       // The subscription stays alive; the next update can still succeed.
@@ -117,4 +138,4 @@ function start(getPosition) {
   setInterval(poll, 30 * 60 * 1000);
 }
 
-module.exports = { start: start, conditionCode: conditionCode, toCelsius: toCelsius };
+module.exports = { start: start, conditionCode: conditionCode, toCelsius: toCelsius, textOf: textOf };

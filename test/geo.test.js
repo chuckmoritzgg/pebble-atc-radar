@@ -114,6 +114,10 @@ test('weather condition codes and units', function() {
   assert.strictEqual(weather.conditionCode('Light Rain Showers'), 'SHRA');
   assert.strictEqual(weather.conditionCode('Thunderstorm'), 'TS');
   assert.strictEqual(weather.conditionCode('Clear'), 'CLR');
+  assert.strictEqual(weather.conditionCode({ value: 'Mostly Cloudy' }), 'BKN');
+  assert.strictEqual(weather.conditionCode({ text: 'Light Snow' }), 'SN');
+  assert.strictEqual(weather.conditionCode({ value: { text: 'Fog' } }), 'FG');
+  assert.strictEqual(weather.conditionCode({}), 'WX');
   assert.strictEqual(weather.toCelsius({ value: 68, unit: '°F' }), 20);
   assert.strictEqual(weather.toCelsius({ value: 21.4, unit: '°C' }), 21);
   assert.strictEqual(weather.toCelsius(19.6), 20);

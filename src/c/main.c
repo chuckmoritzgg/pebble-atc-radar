@@ -168,6 +168,7 @@ static void window_unload(Window *win) {
 static void init(void) {
   settings_load();
   map_load();
+  hud_init();
 
   s_window = window_create();
   window_set_window_handlers(s_window, (WindowHandlers){
@@ -202,6 +203,7 @@ static void deinit(void) {
   health_service_events_unsubscribe();
 #endif
   window_destroy(s_window);
+  hud_deinit();
 }
 
 int main(void) {

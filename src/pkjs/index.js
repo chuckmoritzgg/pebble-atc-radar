@@ -17,7 +17,7 @@ var POSITION_CHECK_MS = 30 * 60 * 1000;
 
 function checkPosition() {
   phoneLocation.getPosition(function(pos) {
-    if (!pos) return;
+    if (!pos) { airport.sendStatus('NO GPS'); return; }
     airport.update(pos);
     phoneLocation.updateCity(pos);
   });

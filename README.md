@@ -8,11 +8,15 @@ Platforms: **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).
 
 ## What it shows
 
-- **ICAO code** of the nearest aerodrome, at the top.
+- **Big digital clock** at the top, in B612 Bold, the font Airbus designed
+  for cockpit displays (bundled as a custom font, SIL Open Font License).
+- **ICAO code** of the nearest aerodrome, under the clock. Until the first
+  lookup has worked it shows the lookup status instead (SEARCH, NO GPS,
+  NO APT, or a network error such as HTTP 429).
 - **Runways** with thresholds, centre lines, extended centre lines and
   designators (e.g. 05R / 23L), to scale.
 - **Range rings** every NM. The range (1 to 9 NM) is chosen so all runways fit.
-- **Rivers** near the airport, in blue.
+- **Rivers** near the airport, in blue, clipped to the scope.
 - **Hour and minute hands** as radar blips with callsigns.
 - **Radar sweep** with fading ghost targets: always, never, or for 15 seconds
   after a wrist flick (the default, to save battery).

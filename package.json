@@ -38,6 +38,7 @@
             "CITY",
             "AIRPORT_ICAO",
             "AIRPORT_RANGE",
+            "AIRPORT_STATUS",
             "RUNWAYS",
             "RIVERS",
             "SWEEP_MODE",
@@ -45,7 +46,26 @@
             "STEPS_GOAL"
         ],
         "resources": {
-            "media": []
+            "media": [
+                {
+                    "type": "font",
+                    "name": "FONT_CLOCK_44",
+                    "file": "fonts/B612-Bold.ttf",
+                    "characterRegex": "[0-9:]",
+                    "targetPlatforms": [
+                        "emery"
+                    ]
+                },
+                {
+                    "type": "font",
+                    "name": "FONT_CLOCK_48",
+                    "file": "fonts/B612-Bold.ttf",
+                    "characterRegex": "[0-9:]",
+                    "targetPlatforms": [
+                        "gabbro"
+                    ]
+                }
+            ]
         }
     }
 }

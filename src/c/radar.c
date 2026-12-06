@@ -33,19 +33,17 @@ static void draw_rings(GContext *ctx) {
   for (int nm = 1; nm <= range; nm++) {
     int r = nm * ppnm;
     for (int d = 0; d < 360; d += 2) {
-      draw_line_alpha(ctx, polar(CX, CY, r, d), polar(CX, CY, r, d + 1), GColorBlack, ALPHA_50);
+      draw_line_alpha(ctx, polar(CX, CY, r, d), polar(CX, CY, r, d + 1), GColorDarkGray, ALPHA_100);
     }
   }
   for (int d = 0; d < 360; d += 5) {
     int tick_len = (d % 30 == 0) ? 6 : 3;
     draw_line_alpha(ctx, polar(CX, CY, RADAR_R_MAX - tick_len, d), polar(CX, CY, RADAR_R_MAX, d),
-                    GColorBlack, d % 30 == 0 ? ALPHA_100 : ALPHA_50);
+                    GColorBlack, ALPHA_100);
   }
-#if defined(PBL_ROUND)
   graphics_context_set_stroke_color(ctx, GColorBlack);
   graphics_context_set_stroke_width(ctx, 1);
   graphics_draw_circle(ctx, GPoint(CX, CY), RADAR_R_MAX);
-#endif
 }
 
 static void draw_sweep(GContext *ctx, int sweep_deg) {
@@ -137,21 +135,23 @@ void radar_draw_hands(GContext *ctx) {
   GPoint hr_vec  = polar(hr_pt.x,  hr_pt.y,  18 * RADAR_R_MAX / 100, hr_ang);
   GPoint min_vec = polar(min_pt.x, min_pt.y, 24 * RADAR_R_MAX / 100, min_ang);
 
-  draw_dashed_bold_line(ctx, GPoint(CX, CY), hr_pt,  GColorDarkCandyAppleRed, 2, 6, 3);
-  draw_dashed_bold_line(ctx, GPoint(CX, CY), min_pt, GColorOxfordBlue,        2, 6, 3);
+  draw_dashed_bold_line(ctx, GPoint(CX, CY), hr_pt,  GColorDarkCandyAppleRed, 3, 6, 3);
+  draw_dashed_bold_line(ctx, GPoint(CX, CY), min_pt, GColorOxfordBlue,        3, 6, 3);
   draw_blip(ctx, hr_pt,  hr_vec,  GColorDarkCandyAppleRed);
   draw_blip(ctx, min_pt, min_vec, GColorOxfordBlue);
 
-  GFont f9 = fonts_get_system_font(FONT_KEY_GOTHIC_09);
+  GFont f9 = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
   char hcall[8], mcall[8];
   snprintf(hcall, sizeof(hcall), "DLH%02d", now->tm_hour % 100);
   snprintf(mcall, sizeof(mcall), "KLM%02d", now->tm_min  % 100);
-  GPoint htxt = polar(CX, CY, r_hr  + 24, hr_ang);
-  GPoint mtxt = polar(CX, CY, r_min - 14, min_ang);
-  graphics_context_set_text_color(ctx, GColorBlack);
-  graphics_draw_text(ctx, hcall, f9, GRect(htxt.x - 18, htxt.y - 5, 36, 10),
+  // Callsign labels sit beside each blip, offset across the hand.
+  GPoint htxt = polar(hr_pt.x,  hr_pt.y,  16, hr_ang + 90);
+  GPoint mtxt = polar(min_pt.x, min_pt.y, 16, min_ang + 90);
+  graphics_context_set_text_color(ctx, GColorDarkCandyAppleRed);
+  graphics_draw_text(ctx, hcall, f9, GRect(htxt.x - 20, htxt.y - 9, 40, 16),
                      GTextOverflowModeFill, GTextAlignmentCenter, NULL);
-  graphics_draw_text(ctx, mcall, f9, GRect(mtxt.x - 18, mtxt.y - 5, 36, 10),
+  graphics_context_set_text_color(ctx, GColorOxfordBlue);
+  graphics_draw_text(ctx, mcall, f9, GRect(mtxt.x - 20, mtxt.y - 9, 40, 16),
                      GTextOverflowModeFill, GTextAlignmentCenter, NULL);
 
   graphics_context_set_fill_color(ctx, GColorJaegerGreen);

@@ -29,6 +29,7 @@
 #define DEFAULT_RANGE_NM 2
 
 static char    s_icao[8] = "----";
+static char    s_status[12] = "";
 static int     s_range_nm = DEFAULT_RANGE_NM;
 static uint8_t s_rwy[RUNWAY_BLOB_MAX];
 static int     s_rwy_len = 0;
@@ -42,6 +43,8 @@ static int16_t rd16(const uint8_t *p) {
 int map_range_nm(void)  { return s_range_nm; }
 int map_px_per_nm(void) { return RADAR_R_MAX / s_range_nm; }
 const char *map_icao(void) { return s_icao; }
+const char *map_status(void) { return s_status; }
+bool map_has_airport(void) { return strcmp(s_icao, "----") != 0; }
 
 static GPoint to_screen(int32_t x_m, int32_t y_m) {
   int32_t div = 1852 * s_range_nm;
@@ -95,6 +98,11 @@ bool map_update_from_dict(DictionaryIterator *iter) {
     persist_write_string(PERSIST_KEY_MAP_ICAO, s_icao);
     changed = true;
   }
+  if ((t = dict_find(iter, MESSAGE_KEY_AIRPORT_STATUS))) {
+    strncpy(s_status, t->value->cstring, sizeof(s_status) - 1);
+    s_status[sizeof(s_status) - 1] = '\0';
+    changed = true;
+  }
   if ((t = dict_find(iter, MESSAGE_KEY_AIRPORT_RANGE))) {
     int r = (int)t->value->int32;
     if (r >= 1 && r <= 9) {
@@ -124,10 +132,33 @@ bool map_update_from_dict(DictionaryIterator *iter) {
 }
 
 // ── Drawing ─────────────────────────────────────────────────────────────────
+// Clip segment a-b to the scope circle. Returns false if nothing is inside.
+static bool clip_to_scope(GPoint *a, GPoint *b) {
+  float ax = a->x - CX, ay = a->y - CY, dx = b->x - a->x, dy = b->y - a->y;
+  float r2 = (float)RADAR_R_MAX * RADAR_R_MAX;
+  float A = dx * dx + dy * dy;
+  float B = 2 * (ax * dx + ay * dy);
+  float C = ax * ax + ay * ay - r2;
+  if (A < 0.5f) return C <= 0;
+  float disc = B * B - 4 * A * C;
+  if (disc < 0) return false;
+  // sqrt by Newton's method (no libm needed)
+  float sq = disc > 1 ? disc / 2 : 1;
+  for (int i = 0; i < 20; i++) sq = 0.5f * (sq + disc / sq);
+  float t0 = (-B - sq) / (2 * A), t1 = (-B + sq) / (2 * A);
+  if (t0 < 0) t0 = 0;
+  if (t1 > 1) t1 = 1;
+  if (t0 > t1) return false;
+  GPoint na = GPoint(a->x + (int)(dx * t0), a->y + (int)(dy * t0));
+  GPoint nb = GPoint(a->x + (int)(dx * t1), a->y + (int)(dy * t1));
+  *a = na; *b = nb;
+  return true;
+}
+
 void map_draw_rivers(GContext *ctx) {
   if (s_river_len < 1) return;
-  graphics_context_set_stroke_color(ctx, GColorTiffanyBlue);
-  graphics_context_set_stroke_width(ctx, 3);
+  graphics_context_set_stroke_color(ctx, GColorPictonBlue);
+  graphics_context_set_stroke_width(ctx, 5);
   int lines = s_river[0];
   int off   = 1;
   for (int l = 0; l < lines && off < s_river_len; l++) {
@@ -137,7 +168,8 @@ void map_draw_rivers(GContext *ctx) {
     for (int i = 1; i < pts; i++) {
       const uint8_t *p = s_river + off + i * 4;
       GPoint cur = to_screen(rd16(p), rd16(p + 2));
-      graphics_draw_line(ctx, prev, cur);
+      GPoint a = prev, b = cur;
+      if (clip_to_scope(&a, &b)) graphics_draw_line(ctx, a, b);
       prev = cur;
     }
     off += pts * 4;
@@ -155,12 +187,12 @@ static void draw_extension(GContext *ctx, GPoint thr, int ux, int uy, int ppnm) 
   int solid = ppnm / 2;
   int total = ppnm * 17 / 10;
   GPoint end = GPoint(thr.x + ux * solid / 1024, thr.y + uy * solid / 1024);
-  draw_line_alpha(ctx, thr, end, GColorBlack, ALPHA_50);
+  draw_line_alpha(ctx, thr, end, GColorBlack, ALPHA_100);
   for (int s = solid + 3; s < total; s += 10) {
     GPoint a = GPoint(thr.x + ux * s / 1024,       thr.y + uy * s / 1024);
     GPoint b = GPoint(thr.x + ux * (s + 6) / 1024, thr.y + uy * (s + 6) / 1024);
     if (!inside_radar(b)) break;
-    draw_line_alpha(ctx, a, b, GColorDarkGreen, ALPHA_50);
+    draw_line_alpha(ctx, a, b, GColorBlack, ALPHA_100);
   }
 }
 
@@ -170,11 +202,11 @@ static void draw_designator(GContext *ctx, const uint8_t *src, GPoint thr, int u
   id[3] = '\0';
   if (id[0] == '\0') return;
   // Beyond the threshold, nudged sideways so it does not sit on the extension.
-  int x = thr.x + ux * 10 / 1024 - uy * 7 / 1024;
-  int y = thr.y + uy * 10 / 1024 + ux * 7 / 1024;
+  int x = thr.x + ux * 12 / 1024 - uy * 9 / 1024;
+  int y = thr.y + uy * 12 / 1024 + ux * 9 / 1024;
   graphics_context_set_text_color(ctx, GColorBlack);
-  graphics_draw_text(ctx, id, fonts_get_system_font(FONT_KEY_GOTHIC_09),
-                     GRect(x - 10, y - 6, 20, 10),
+  graphics_draw_text(ctx, id, fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD),
+                     GRect(x - 14, y - 10, 28, 16),
                      GTextOverflowModeFill, GTextAlignmentCenter, NULL);
 }
 
@@ -196,21 +228,20 @@ void map_draw_runways(GContext *ctx) {
     // Half width in px: real width, but never thinner than 2 px so it reads.
     int hw = width_m * ppnm / (2 * 1852);
     if (hw < 2) hw = 2;
-    if (hw > 6) hw = 6;
-    int ox = -uy * hw / 1024, oy = ux * hw / 1024;
+    if (hw > 4) hw = 4;
 
-    // Edges
-    draw_line_alpha(ctx, GPoint(p1.x + ox, p1.y + oy), GPoint(p2.x + ox, p2.y + oy), GColorDarkGreen, ALPHA_75);
-    draw_line_alpha(ctx, GPoint(p1.x - ox, p1.y - oy), GPoint(p2.x - ox, p2.y - oy), GColorDarkGreen, ALPHA_75);
-    // Thresholds
-    draw_line_alpha(ctx, GPoint(p1.x + ox, p1.y + oy), GPoint(p1.x - ox, p1.y - oy), GColorBlack, ALPHA_100);
-    draw_line_alpha(ctx, GPoint(p2.x + ox, p2.y + oy), GPoint(p2.x - ox, p2.y - oy), GColorBlack, ALPHA_100);
-    // Centre line
-    for (int s = 4; s + 5 < len - 4; s += 8) {
-      draw_line_alpha(ctx,
-        GPoint(p1.x + ux * s / 1024,       p1.y + uy * s / 1024),
-        GPoint(p1.x + ux * (s + 5) / 1024, p1.y + uy * (s + 5) / 1024),
-        GColorDarkGreen, ALPHA_75);
+    // Runway: a solid dark strip with a dashed white centre line.
+    graphics_context_set_stroke_color(ctx, GColorBlack);
+    graphics_context_set_stroke_width(ctx, 2 * hw + 1);
+    graphics_draw_line(ctx, p1, p2);
+    graphics_context_set_stroke_width(ctx, 1);
+    if (hw >= 2) {
+      for (int s = 3; s + 4 < len - 3; s += 7) {
+        draw_line_alpha(ctx,
+          GPoint(p1.x + ux * s / 1024,       p1.y + uy * s / 1024),
+          GPoint(p1.x + ux * (s + 4) / 1024, p1.y + uy * (s + 4) / 1024),
+          GColorWhite, ALPHA_100);
+      }
     }
     // Extended centre lines, outward from each threshold
     draw_extension(ctx, p1, -ux, -uy, ppnm);

@@ -8,6 +8,8 @@ void        map_load(void);
 bool        map_update_from_dict(DictionaryIterator *iter);
 
 const char *map_icao(void);       // "----" until the phone has sent an airport
+bool        map_has_airport(void);
+const char *map_status(void);     // lookup status from the phone, e.g. "SEARCH"
 int         map_range_nm(void);   // radar range in NM (outer ring)
 int         map_px_per_nm(void);
 
