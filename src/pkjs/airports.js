@@ -46,4 +46,17 @@ function runways(airport) {
   });
 }
 
-module.exports = { nearest: nearest, runways: runways };
+// Airports (any type) within radiusM of a point, nearest first.
+function within(lat, lon, radiusM, exceptIcao) {
+  var out = [];
+  var dLat = radiusM / 111195, dLon = radiusM / (111195 * Math.cos(lat * Math.PI / 180));
+  parse().forEach(function(a) {
+    if (a.icao === exceptIcao) return;
+    if (Math.abs(a.lat - lat) > dLat || Math.abs(a.lon - lon) > dLon) return;
+    var d = geo.distanceM(lat, lon, a.lat, a.lon);
+    if (d <= radiusM) out.push({ icao: a.icao, lat: a.lat, lon: a.lon, type: a.type, distanceM: d, rw: a.rw });
+  });
+  return out.sort(function(x, y) { return x.distanceM - y.distanceM; });
+}
+
+module.exports = { nearest: nearest, runways: runways, within: within };

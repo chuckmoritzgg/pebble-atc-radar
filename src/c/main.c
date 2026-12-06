@@ -1,12 +1,12 @@
 // main.c — ATC Radar watchface: window, layers and system event wiring.
 //
 //   bg layer     rivers
-//   rwy layer    runways of the nearest aerodrome
-//   scope layer  range rings, sweep and ghost targets
-//   blip layer   hour and minute hands, drawn as radar blips
+//   rwy layer    runways of the nearest aerodrome and its neighbours
+//   scope layer  range rings and aircraft targets
+//   blip layer   hour and minute hands as radar blips, with their labels
+//   sweep layer  the radar sweep, over everything on the scope
 //   hud layer    clock, ICAO, date, battery, Bluetooth, steps, heart rate,
-//                weather, UTC (on white boxes, over the scope), then the
-//                hand callsign labels on top of everything
+//                weather, UTC: on white boxes, in front of the scope
 #include <pebble.h>
 #include "hud.h"
 #include "map.h"
@@ -17,7 +17,7 @@
 AppState g_state;
 
 static Window   *s_window;
-static Layer    *s_bg_layer, *s_rwy_layer, *s_scope_layer, *s_blip_layer, *s_hud_layer;
+static Layer    *s_bg_layer, *s_rwy_layer, *s_scope_layer, *s_blip_layer, *s_sweep_layer, *s_hud_layer;
 static TimeUnits s_tick_unit = 0;
 static bool      s_tap_subscribed = false;
 
@@ -44,6 +44,7 @@ static void mark_all_dirty(void) {
   layer_mark_dirty(s_rwy_layer);
   layer_mark_dirty(s_scope_layer);
   layer_mark_dirty(s_blip_layer);
+  layer_mark_dirty(s_sweep_layer);
   layer_mark_dirty(s_hud_layer);
 }
 
@@ -63,10 +64,10 @@ static void tick_handler(struct tm *t, TimeUnits changed) {
   if (s_tick_unit == SECOND_UNIT && !state_sweep_visible()) {
     // Flick sweep ran out: drop back to minute ticks.
     update_tick_subscription();
-    layer_mark_dirty(s_scope_layer);
+    layer_mark_dirty(s_sweep_layer);
   }
   if (changed & MINUTE_UNIT) mark_all_dirty();
-  else                       layer_mark_dirty(s_scope_layer);
+  else                       layer_mark_dirty(s_sweep_layer);
 }
 
 static void tap_handler(AccelAxisType axis, int32_t direction) {
@@ -75,7 +76,7 @@ static void tap_handler(AccelAxisType axis, int32_t direction) {
   g_state.sweep_until = time(NULL) + SWEEP_FLICK_SECONDS;
   if (!was_visible) request_traffic();
   update_tick_subscription();
-  layer_mark_dirty(s_scope_layer);
+  layer_mark_dirty(s_sweep_layer);
 }
 
 // Apply settings that change which services run.
@@ -139,11 +140,14 @@ static void bg_layer_draw(Layer *layer, GContext *ctx) {
 }
 static void rwy_layer_draw(Layer *layer, GContext *ctx)   { map_draw_runways(ctx); }
 static void scope_layer_draw(Layer *layer, GContext *ctx) { radar_draw_scope(ctx); }
-static void blip_layer_draw(Layer *layer, GContext *ctx)  { radar_draw_hands(ctx); }
+static void blip_layer_draw(Layer *layer, GContext *ctx) {
+  radar_draw_hands(ctx);
+  radar_draw_hand_labels(ctx);
+}
+static void sweep_layer_draw(Layer *layer, GContext *ctx) { radar_draw_sweep(ctx); }
 static void hud_layer_draw(Layer *layer, GContext *ctx) {
   hud_draw_header(ctx);
   hud_draw_status(ctx);
-  radar_draw_hand_labels(ctx);
 }
 
 static Layer *add_layer(Layer *root, GRect b, LayerUpdateProc proc) {
@@ -162,6 +166,7 @@ static void window_load(Window *win) {
   s_rwy_layer   = add_layer(root, b, rwy_layer_draw);
   s_scope_layer = add_layer(root, b, scope_layer_draw);
   s_blip_layer  = add_layer(root, b, blip_layer_draw);
+  s_sweep_layer = add_layer(root, b, sweep_layer_draw);
   s_hud_layer   = add_layer(root, b, hud_layer_draw);
 
   time_t now = time(NULL);
@@ -176,6 +181,7 @@ static void window_load(Window *win) {
 
 static void window_unload(Window *win) {
   layer_destroy(s_hud_layer);
+  layer_destroy(s_sweep_layer);
   layer_destroy(s_blip_layer);
   layer_destroy(s_scope_layer);
   layer_destroy(s_rwy_layer);
@@ -208,7 +214,7 @@ static void init(void) {
   // Inbox holds the map message (ICAO, range, runways, rivers): ~700 bytes max.
   app_message_register_inbox_received(inbox_handler);
   app_message_register_inbox_dropped(inbox_dropped_handler);
-  app_message_open(1024, 64);
+  app_message_open(2048, 64);
   request_traffic();
 }
 

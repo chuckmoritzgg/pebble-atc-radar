@@ -47,7 +47,8 @@
             "AIRPORT_TYPES",
             "RADAR_RANGE",
             "REQUEST_TRAFFIC",
-            "TRAFFIC"
+            "TRAFFIC",
+            "NEIGHBORS"
         ],
         "resources": {
             "media": [

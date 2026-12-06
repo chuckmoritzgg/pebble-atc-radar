@@ -131,8 +131,11 @@ static void draw_targets(GContext *ctx) {
 
 void radar_draw_scope(GContext *ctx) {
   draw_rings(ctx);
-  if (state_sweep_visible()) draw_sweep(ctx, g_state.now.tm_sec * 6);
   draw_targets(ctx);
+}
+
+void radar_draw_sweep(GContext *ctx) {
+  if (state_sweep_visible()) draw_sweep(ctx, g_state.now.tm_sec * 6);
 }
 
 static void draw_blip(GContext *ctx, GPoint p, GPoint vec, GColor col) {
@@ -177,8 +180,16 @@ static GRect on_screen(GRect r) {
   return r;
 }
 
-// Callsign labels beside each hand blip: DLH + hour, KLM + minute. Drawn
-// last, over the corner readouts, so nothing hides them.
+// Beside the blip, on whichever side keeps the label further inside the
+// scope, away from the corner readouts.
+static GPoint label_spot(GPoint p, int ang) {
+  GPoint a = polar(p.x, p.y, 17, ang + 90), b = polar(p.x, p.y, 17, ang - 90);
+  int da = (a.x - CX) * (a.x - CX) + (a.y - CY) * (a.y - CY);
+  int db = (b.x - CX) * (b.x - CX) + (b.y - CY) * (b.y - CY);
+  return da <= db ? a : b;
+}
+
+// Callsign labels beside each hand blip: DLH + hour, KLM + minute.
 void radar_draw_hand_labels(GContext *ctx) {
   const struct tm *now = &g_state.now;
   int hr_ang  = (now->tm_hour % 12) * 30 + now->tm_min / 2;
@@ -189,8 +200,8 @@ void radar_draw_hand_labels(GContext *ctx) {
   char hcall[8], mcall[8];
   snprintf(hcall, sizeof(hcall), "DLH%02d", now->tm_hour % 100);
   snprintf(mcall, sizeof(mcall), "KLM%02d", now->tm_min % 100);
-  GPoint htxt = polar(hr_pt.x,  hr_pt.y,  17, hr_ang + 90);
-  GPoint mtxt = polar(min_pt.x, min_pt.y, 17, min_ang + 90);
+  GPoint htxt = label_spot(hr_pt, hr_ang);
+  GPoint mtxt = label_spot(min_pt, min_ang);
   draw_text_boxed(ctx, hcall, f14, on_screen(GRect(htxt.x - 20, htxt.y - 9, 40, 16)),
                   GTextAlignmentCenter, GColorDarkCandyAppleRed);
   draw_text_boxed(ctx, mcall, f14, on_screen(GRect(mtxt.x - 20, mtxt.y - 9, 40, 16)),

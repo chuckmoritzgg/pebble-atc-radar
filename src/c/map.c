@@ -9,7 +9,11 @@
 //                  x1 y1 x2 y2 (int16 each), width_m (uint8),
 //                  designator of end 1 (3 chars), of end 2 (3 chars), NUL padded
 //   RIVERS         bytes: line count, then per line
-//                  point count (uint8), then x y (int16 each) per point
+//                  point count (uint8), then x y (int16 each, in 4 m units,
+//                  so a 40 NM scope fits) per point
+//   NEIGHBORS      bytes: count, then per airport
+//                  x y (int16, 4 m units), ICAO (4 chars), runway count n,
+//                  then n times x1 y1 x2 y2 (int16 metres from that airport)
 #include "map.h"
 #include "draw.h"
 #include "layout.h"
@@ -17,8 +21,11 @@
 #define PERSIST_KEY_MAP_ICAO        30
 #define PERSIST_KEY_MAP_RANGE       31
 #define PERSIST_KEY_MAP_RUNWAYS     32
-#define PERSIST_KEY_MAP_RIVER_LEN   33
+#define PERSIST_KEY_MAP_RIVER_OLD   33   // metres format, no longer read
 #define PERSIST_KEY_MAP_RIVER_CHUNK 34   // 34..37
+#define PERSIST_KEY_MAP_NEIGHBORS   38
+#define PERSIST_KEY_MAP_RIVER_LEN   39
+#define RIVER_UNIT_M     4
 
 #define RUNWAY_REC_LEN   15
 #define MAX_RUNWAYS      12
@@ -36,6 +43,9 @@ static uint8_t s_rwy[RUNWAY_BLOB_MAX];
 static int     s_rwy_len = 0;
 static uint8_t s_river[RIVER_BLOB_MAX];
 static int     s_river_len = 0;
+#define NEIGHBOR_BLOB_MAX 256
+static uint8_t s_nb[NEIGHBOR_BLOB_MAX];
+static int     s_nb_len = 0;
 
 static int16_t rd16(const uint8_t *p) {
   return (int16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8));
@@ -67,6 +77,12 @@ static void save_rivers(void) {
 }
 
 void map_load(void) {
+  if (persist_exists(PERSIST_KEY_MAP_RIVER_OLD)) persist_delete(PERSIST_KEY_MAP_RIVER_OLD);
+  if (persist_exists(PERSIST_KEY_MAP_NEIGHBORS)) {
+    s_nb_len = persist_get_size(PERSIST_KEY_MAP_NEIGHBORS);
+    if (s_nb_len < 0 || s_nb_len > NEIGHBOR_BLOB_MAX) s_nb_len = 0;
+    else persist_read_data(PERSIST_KEY_MAP_NEIGHBORS, s_nb, s_nb_len);
+  }
   if (persist_exists(PERSIST_KEY_MAP_ICAO))
     persist_read_string(PERSIST_KEY_MAP_ICAO, s_icao, sizeof(s_icao));
   if (persist_exists(PERSIST_KEY_MAP_RANGE))
@@ -130,6 +146,15 @@ bool map_update_from_dict(DictionaryIterator *iter) {
     save_rivers();
     changed = true;
   }
+  if ((t = dict_find(iter, MESSAGE_KEY_NEIGHBORS))) {
+    int n = t->length;
+    if (n > NEIGHBOR_BLOB_MAX) n = NEIGHBOR_BLOB_MAX;
+    memcpy(s_nb, t->value->data, n);
+    s_nb_len = n;
+    if (n > 0) persist_write_data(PERSIST_KEY_MAP_NEIGHBORS, s_nb, n);
+    else       persist_delete(PERSIST_KEY_MAP_NEIGHBORS);
+    changed = true;
+  }
   return changed;
 }
 
@@ -166,10 +191,10 @@ void map_draw_rivers(GContext *ctx) {
   for (int l = 0; l < lines && off < s_river_len; l++) {
     int pts = s_river[off++];
     if (off + pts * 4 > s_river_len) break;
-    GPoint prev = to_screen(rd16(s_river + off), rd16(s_river + off + 2));
+    GPoint prev = to_screen(rd16(s_river + off) * RIVER_UNIT_M, rd16(s_river + off + 2) * RIVER_UNIT_M);
     for (int i = 1; i < pts; i++) {
       const uint8_t *p = s_river + off + i * 4;
-      GPoint cur = to_screen(rd16(p), rd16(p + 2));
+      GPoint cur = to_screen(rd16(p) * RIVER_UNIT_M, rd16(p + 2) * RIVER_UNIT_M);
       GPoint a = prev, b = cur;
       if (clip_to_scope(&a, &b)) graphics_draw_line(ctx, a, b);
       prev = cur;
@@ -235,6 +260,54 @@ static void draw_designator(GContext *ctx, const uint8_t *src, GPoint thr, int u
 }
 
 #define MIN_AIRPORT_PX 30   // the longest runway is never drawn shorter
+#define MIN_NEIGHBOR_PX 8   // nor a neighbouring airport's
+
+static float px_per_m(void) { return (float)RADAR_R_MAX / (1852.0f * s_range_nm); }
+
+static int roundf_i(float v) { return (int)(v + (v >= 0 ? 0.5f : -0.5f)); }
+
+// Other airports within the scope: runways in grey at true scale (with a
+// small minimum size) and their ICAO code beneath.
+static void draw_neighbors(GContext *ctx) {
+  if (s_nb_len < 1) return;
+  int n = s_nb[0], off = 1;
+  for (int a = 0; a < n && off + 9 <= s_nb_len; a++) {
+    const uint8_t *rec = s_nb + off;
+    int nr = rec[8];
+    if (off + 9 + nr * 8 > s_nb_len) break;
+    off += 9 + nr * 8;
+    GPoint c = to_screen(rd16(rec) * RIVER_UNIT_M, rd16(rec + 2) * RIVER_UNIT_M);
+    if (!inside_radar(c)) continue;
+    const uint8_t *rw = rec + 9;
+    int32_t longest_m = 0;
+    for (int r = 0; r < nr; r++) {
+      int32_t dx = rd16(rw + r * 8 + 4) - rd16(rw + r * 8), dy = rd16(rw + r * 8 + 6) - rd16(rw + r * 8 + 2);
+      int32_t len = isqrt32(dx * dx + dy * dy);
+      if (len > longest_m) longest_m = len;
+    }
+    float k = px_per_m();
+    if (longest_m > 0 && longest_m * k < MIN_NEIGHBOR_PX) k = (float)MIN_NEIGHBOR_PX / longest_m;
+    graphics_context_set_stroke_color(ctx, GColorDarkGray);
+    graphics_context_set_stroke_width(ctx, 3);
+    for (int r = 0; r < nr; r++) {
+      const uint8_t *q = rw + r * 8;
+      GPoint p1 = GPoint(c.x + roundf_i(rd16(q) * k),     c.y - roundf_i(rd16(q + 2) * k));
+      GPoint p2 = GPoint(c.x + roundf_i(rd16(q + 4) * k), c.y - roundf_i(rd16(q + 6) * k));
+      graphics_draw_line(ctx, p1, p2);
+    }
+    graphics_context_set_stroke_width(ctx, 1);
+    if (nr == 0) {
+      graphics_context_set_fill_color(ctx, GColorDarkGray);
+      graphics_fill_circle(ctx, c, 3);
+    }
+    char icao[5];
+    memcpy(icao, rec + 4, 4);
+    icao[4] = '\0';
+    graphics_context_set_text_color(ctx, GColorDarkGray);
+    graphics_draw_text(ctx, icao, fonts_get_system_font(FONT_KEY_GOTHIC_14),
+                       GRect(c.x - 20, c.y + 3, 40, 16), GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+  }
+}
 
 void map_draw_runways(GContext *ctx) {
   if (s_rwy_len < 1) return;
@@ -243,31 +316,33 @@ void map_draw_runways(GContext *ctx) {
   if (count > MAX_RUNWAYS) count = MAX_RUNWAYS;
   GPoint ends[MAX_RUNWAYS][2];
 
-  // Screen positions, and the longest runway for the minimum size
-  GPoint arp = to_screen(0, 0);
-  int longest = 0;
+  draw_neighbors(ctx);
+
+  // The longest runway in metres sets the minimum size
+  int32_t longest_m = 0;
   for (int r = 0; r < count; r++) {
     const uint8_t *rec = s_rwy + 1 + r * RUNWAY_REC_LEN;
-    ends[r][0] = to_screen(rd16(rec),     rd16(rec + 2));
-    ends[r][1] = to_screen(rd16(rec + 4), rd16(rec + 6));
-    int dx = ends[r][1].x - ends[r][0].x, dy = ends[r][1].y - ends[r][0].y;
-    int len = isqrt32((int32_t)dx * dx + (int32_t)dy * dy);
-    if (len > longest) longest = len;
+    int32_t dx = rd16(rec + 4) - rd16(rec), dy = rd16(rec + 6) - rd16(rec + 2);
+    int32_t len = isqrt32(dx * dx + dy * dy);
+    if (len > longest_m) longest_m = len;
   }
-  // Zoomed out: scale the airport up around its reference point.
-  int scale_num = 1, scale_den = 1;
-  if (longest > 0 && longest < MIN_AIRPORT_PX) { scale_num = MIN_AIRPORT_PX; scale_den = longest; }
-  else if (longest == 0) { scale_num = 0; }
+  // Pixels per metre: true scale, or larger when zoomed out so the airport
+  // keeps its minimum size. Scaling from metres (not from rounded pixels)
+  // keeps parallel runways in their true proportion.
+  float k = px_per_m();
+  bool zoomed = false;
+  if (longest_m > 0 && longest_m * k < MIN_AIRPORT_PX) { k = (float)MIN_AIRPORT_PX / longest_m; zoomed = true; }
+  GPoint arp = to_screen(0, 0);
   int cxs = 0, cys = 0;
   for (int r = 0; r < count; r++) {
+    const uint8_t *rec = s_rwy + 1 + r * RUNWAY_REC_LEN;
     for (int e = 0; e < 2; e++) {
-      ends[r][e].x = arp.x + (ends[r][e].x - arp.x) * scale_num / scale_den;
-      ends[r][e].y = arp.y + (ends[r][e].y - arp.y) * scale_num / scale_den;
+      ends[r][e] = GPoint(arp.x + (int)(rd16(rec + 4 * e) * k + (rd16(rec + 4 * e) >= 0 ? 0.5f : -0.5f)),
+                          arp.y - (int)(rd16(rec + 4 * e + 2) * k + (rd16(rec + 4 * e + 2) >= 0 ? 0.5f : -0.5f)));
       cxs += ends[r][e].x; cys += ends[r][e].y;
     }
   }
   GPoint centre = count ? GPoint(cxs / (2 * count), cys / (2 * count)) : arp;
-  bool zoomed = scale_num > scale_den;
 
   s_label_n = 0;
   for (int r = 0; r < count; r++) {

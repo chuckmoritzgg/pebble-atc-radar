@@ -211,6 +211,9 @@ function encodeRunways(runways) {
   return bytes;
 }
 
+// River points go in 4 m units so a 40 NM scope (and a bit beyond) fits int16.
+var RIVER_UNIT_M = 4;
+
 function encodeLines(lines) {
   var bytes = [0], count = 0;
   lines.forEach(function(line) {
@@ -218,7 +221,7 @@ function encodeLines(lines) {
       var part = line.slice(start, start + 255);
       if (part.length < 2) break;
       bytes.push(part.length);
-      part.forEach(function(p) { push16(bytes, p.x); push16(bytes, p.y); });
+      part.forEach(function(p) { push16(bytes, p.x / RIVER_UNIT_M); push16(bytes, p.y / RIVER_UNIT_M); });
       count++;
     }
   });
@@ -229,7 +232,7 @@ function encodeLines(lines) {
 // Clip, simplify and encode river lines within maxBytes, loosening the
 // simplification until it fits (or dropping the shortest lines last).
 function encodeRivers(lines, rangeNm, pxPerRange, maxBytes) {
-  var half = rangeNm * M_PER_NM * 1.5;
+  var half = rangeNm * M_PER_NM * 1.15;     // the scope, plus a margin
   var clipped = [];
   lines.forEach(function(l) { clipped = clipped.concat(clipToBox(l, half)); });
   var mPerPx = rangeNm * M_PER_NM / pxPerRange;
@@ -247,8 +250,27 @@ function encodeRivers(lines, rangeNm, pxPerRange, maxBytes) {
   return encodeLines(simple);
 }
 
+// Other airports around the map's airport: count, then per airport x y
+// (int16, 4 m units), ICAO (4 chars), runway count n, then n times
+// x1 y1 x2 y2 (int16, metres from that airport). At most 6 airports with 3
+// runways each, so it fits one 256-byte persist key on the watch.
+function encodeNeighbors(list) {
+  list = list.slice(0, 6);
+  var bytes = [list.length];
+  list.forEach(function(n) {
+    push16(bytes, n.x / RIVER_UNIT_M); push16(bytes, n.y / RIVER_UNIT_M);
+    for (var i = 0; i < 4; i++) bytes.push(i < n.icao.length ? n.icao.charCodeAt(i) & 0x7F : 0);
+    var rw = n.runways.slice(0, 3);
+    bytes.push(rw.length);
+    rw.forEach(function(r) { push16(bytes, r.a.x); push16(bytes, r.a.y); push16(bytes, r.b.x); push16(bytes, r.b.y); });
+  });
+  return bytes;
+}
+
 module.exports = {
   M_PER_NM: M_PER_NM,
+  RIVER_UNIT_M: RIVER_UNIT_M,
+  encodeNeighbors: encodeNeighbors,
   distanceM: distanceM,
   projector: projector,
   bearing: bearing,

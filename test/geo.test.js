@@ -160,7 +160,7 @@ test('traffic is encoded relative to the airport, nearest first', function() {
 
 test('rivers: the Rhine near EDDL comes from bundled data, smooth, no network', function() {
   var Module = require('module'), orig = Module._load;
-  var keys = { AIRPORT_ICAO: 1, AIRPORT_RANGE: 2, RUNWAYS: 3, RIVERS: 4, AIRPORT_STATUS: 5 };
+  var keys = { AIRPORT_ICAO: 1, AIRPORT_RANGE: 2, RUNWAYS: 3, RIVERS: 4, AIRPORT_STATUS: 5, NEIGHBORS: 6 };
   Module._load = function(req) { if (req === 'message_keys') return keys; return orig.apply(this, arguments); };
   var sent = [], store = {}, requests = 0;
   global.localStorage = { getItem: function(k) { return store[k] || null; }, setItem: function(k, v) { store[k] = v; } };
@@ -181,12 +181,41 @@ test('rivers: the Rhine near EDDL comes from bundled data, smooth, no network', 
   var map = sent.filter(function(d) { return d[keys.RIVERS]; }).pop();
   assert.strictEqual(map[keys.AIRPORT_ICAO], 'EDDL');
   assert(map[keys.RIVERS][0] >= 1, 'the Rhine reached the watch');
-  assert(map[keys.RIVERS].length <= 560);
+  assert(map[keys.RIVERS].length <= 800);
+  assert.strictEqual(map[keys.NEIGHBORS][0], 0, 'no other airport within the 2 NM scope');
   // The Rhine passes ~3-5 km west of EDDL: some river point lies there
   var ad = { lat: 51.2895, lon: 6.7668, icao: 'EDDL' };
   var lines = rivers.near(ad, 10000);
   assert(lines.some(function(l) { return l.some(function(p) { return p.x < -1500 && p.x > -8000 && Math.abs(p.y) < 3000; }); }),
     'Rhine west of EDDL');
+});
+
+test('neighbours: CGN appears on a 40 NM scope around DUS, in 4 m units', function() {
+  var airport = require(path.join(__dirname, '../src/pkjs/airport.js'));
+  var airports = require(path.join(__dirname, '../src/pkjs/airports.js'));
+  var ad = airports.nearest(51.2895, 6.7668, 'LM');
+  var map = airport.buildMap(ad, airports.runways(ad), [], 40);
+  var b = map.neighbors, n = b[0], off = 1, found = null;
+  assert(n >= 1 && n <= 6 && b.length <= 256);
+  for (var i = 0; i < n; i++) {
+    var icao = String.fromCharCode(b[off + 4], b[off + 5], b[off + 6], b[off + 7]);
+    var y = (b[off + 2] | (b[off + 3] << 8)) << 16 >> 16;
+    if (icao === 'EDDK') found = y * 4;
+    off += 9 + b[off + 8] * 8;
+  }
+  assert.strictEqual(off, b.length);
+  assert(found !== null, 'EDDK listed');
+  assert(found < -40000 && found > -60000, 'EDDK ~50 km south: ' + found);
+});
+
+test('rivers far out stay inside int16 (no edge lines at 40 NM)', function() {
+  var line = [];
+  for (var x = -120000; x <= 120000; x += 1000) line.push({ x: x, y: 70000 });
+  var bytes = geo.encodeRivers([line], 40, 90, 800);
+  for (var i = 2; i + 3 < bytes.length; i += 4) {
+    var px = (bytes[i] | (bytes[i + 1] << 8)) << 16 >> 16;
+    assert(Math.abs(px) < 32767, 'not clamped');
+  }
 });
 
 var failed = 0;

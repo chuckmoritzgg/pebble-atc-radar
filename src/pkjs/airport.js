@@ -17,9 +17,9 @@ var OVERPASS_URLS = [
   'https://overpass.kumi.systems/api/interpreter'
 ];
 var MOVE_THRESHOLD_M = 2000;              // look again after moving 2 km
-var RIVER_BYTES_MAX  = 560;               // keeps the map message under 1 KB
-var CACHE_KEY        = 'atc-radar-airport-v3';
-var SCOPE_RADIUS_PX  = 80;                // RADAR_R_MAX in src/c/layout.h
+var RIVER_BYTES_MAX  = 800;               // the map message stays under the watch's 2 KB inbox
+var CACHE_KEY        = 'atc-radar-airport-v4';
+var SCOPE_RADIUS_PX  = 90;                // RADAR_R_MAX in src/c/layout.h
 
 var lastError = '';
 var lookupRunning = false;
@@ -95,6 +95,15 @@ function sortRunways(runways) {
   return runways.slice().sort(function(a, b) { return len(b) - len(a); });
 }
 
+// Other airports inside the scope, placed relative to the map's airport.
+function neighborsOf(ad, rangeNm) {
+  var project = geo.projector(ad.lat, ad.lon);
+  return airports.within(ad.lat, ad.lon, rangeNm * geo.M_PER_NM, ad.icao).map(function(n) {
+    var p = project(n.lat, n.lon);
+    return { icao: n.icao, x: p.x, y: p.y, runways: sortRunways(airports.runways(n)) };
+  });
+}
+
 // The map the watch draws. riverLines: projected river polylines or [].
 function buildMap(ad, runways, riverLines, rangeSetting) {
   runways = sortRunways(runways);
@@ -105,7 +114,8 @@ function buildMap(ad, runways, riverLines, rangeSetting) {
     lon: ad.lon,
     rangeNm: rangeNm,
     runways: geo.encodeRunways(runways),
-    rivers: geo.encodeRivers(riverLines, rangeNm, SCOPE_RADIUS_PX, RIVER_BYTES_MAX)
+    rivers: geo.encodeRivers(riverLines, rangeNm, SCOPE_RADIUS_PX, RIVER_BYTES_MAX),
+    neighbors: geo.encodeNeighbors(neighborsOf(ad, rangeNm))
   };
 }
 
@@ -115,6 +125,7 @@ function sendMap(map) {
   dict[keys.AIRPORT_RANGE] = map.rangeNm;
   dict[keys.RUNWAYS]       = map.runways;
   dict[keys.RIVERS]        = map.rivers;
+  dict[keys.NEIGHBORS]     = map.neighbors || [0];
   messaging.send(dict);
 }
 

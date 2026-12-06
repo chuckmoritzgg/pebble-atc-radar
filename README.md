@@ -18,6 +18,7 @@ Platforms: **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).
 - **Range rings**. The range fits the runways automatically, or is set to
   5, 10, 20 or 40 NM in the settings.
 - **Rivers** near the airport, a smooth rough outline in blue, clipped to the scope.
+- **Neighbouring airports** inside the scope, in grey with their ICAO code.
 - **Hour and minute hands** as radar blips labelled DLH + hour and KLM + minute.
 - **Real aircraft** from live ADS-B data, always shown, each with a track
   vector, callsign and flight level. Refreshed every minute, or every 10
