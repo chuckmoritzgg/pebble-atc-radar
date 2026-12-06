@@ -1,0 +1,89 @@
+// settings.c
+#include "settings.h"
+#include "state.h"
+
+#define PERSIST_KEY_SWEEP_MODE  10
+#define PERSIST_KEY_TARGET_TTL  11
+#define PERSIST_KEY_STEPS_GOAL  12
+#define PERSIST_KEY_WX_TEMP     20
+#define PERSIST_KEY_WX_COND     21
+#define PERSIST_KEY_WX_CITY     22
+
+static void sanitize(void) {
+  int mode = (int)g_state.sweep_mode;   // may hold any stored or sent value
+  if (mode < SWEEP_ALWAYS || mode > SWEEP_NEVER) g_state.sweep_mode = SWEEP_ON_FLICK;
+  if (g_state.target_ttl < 2 || g_state.target_ttl > 20) g_state.target_ttl = DEFAULT_TARGET_TTL;
+  if (g_state.steps_goal <= 0) g_state.steps_goal = DEFAULT_STEPS_GOAL;
+}
+
+void settings_load(void) {
+  g_state.sweep_mode = SWEEP_ON_FLICK;
+  g_state.target_ttl = DEFAULT_TARGET_TTL;
+  g_state.steps_goal = DEFAULT_STEPS_GOAL;
+  if (persist_exists(PERSIST_KEY_SWEEP_MODE)) g_state.sweep_mode = (SweepMode)persist_read_int(PERSIST_KEY_SWEEP_MODE);
+  if (persist_exists(PERSIST_KEY_TARGET_TTL)) g_state.target_ttl = persist_read_int(PERSIST_KEY_TARGET_TTL);
+  if (persist_exists(PERSIST_KEY_STEPS_GOAL)) g_state.steps_goal = persist_read_int(PERSIST_KEY_STEPS_GOAL);
+  sanitize();
+
+  snprintf(g_state.conditions, sizeof(g_state.conditions), "WX --");
+  if (persist_exists(PERSIST_KEY_WX_TEMP) && persist_exists(PERSIST_KEY_WX_COND)) {
+    g_state.temp_c = persist_read_int(PERSIST_KEY_WX_TEMP);
+    persist_read_string(PERSIST_KEY_WX_COND, g_state.conditions, sizeof(g_state.conditions));
+    g_state.wx_valid = true;
+  }
+  if (persist_exists(PERSIST_KEY_WX_CITY))
+    persist_read_string(PERSIST_KEY_WX_CITY, g_state.city, sizeof(g_state.city));
+}
+
+// The settings page sends selects as strings and sliders as numbers.
+static int tuple_int(const Tuple *t) {
+  if (t->type == TUPLE_CSTRING) return atoi(t->value->cstring);
+  switch (t->length) {
+    case 1:  return t->type == TUPLE_INT ? t->value->int8  : t->value->uint8;
+    case 2:  return t->type == TUPLE_INT ? t->value->int16 : t->value->uint16;
+    default: return (int)t->value->int32;
+  }
+}
+
+static void copy_str(char *dst, size_t size, const Tuple *t) {
+  strncpy(dst, t->value->cstring, size - 1);
+  dst[size - 1] = '\0';
+}
+
+bool settings_update_from_dict(DictionaryIterator *iter) {
+  bool changed = false, settings_changed = false;
+  Tuple *t;
+
+  if ((t = dict_find(iter, MESSAGE_KEY_SWEEP_MODE)))  { g_state.sweep_mode = (SweepMode)tuple_int(t); settings_changed = true; }
+  if ((t = dict_find(iter, MESSAGE_KEY_TARGET_TTL)))  { g_state.target_ttl = tuple_int(t);            settings_changed = true; }
+  if ((t = dict_find(iter, MESSAGE_KEY_STEPS_GOAL)))  { g_state.steps_goal = tuple_int(t);            settings_changed = true; }
+  if (settings_changed) {
+    sanitize();
+    persist_write_int(PERSIST_KEY_SWEEP_MODE, (int)g_state.sweep_mode);
+    persist_write_int(PERSIST_KEY_TARGET_TTL, g_state.target_ttl);
+    persist_write_int(PERSIST_KEY_STEPS_GOAL, g_state.steps_goal);
+    changed = true;
+  }
+
+  Tuple *temp = dict_find(iter, MESSAGE_KEY_TEMPERATURE);
+  Tuple *cond = dict_find(iter, MESSAGE_KEY_CONDITIONS);
+  if (cond) {
+    copy_str(g_state.conditions, sizeof(g_state.conditions), cond);
+    if (temp) {
+      g_state.temp_c   = tuple_int(temp);
+      g_state.wx_valid = true;
+      persist_write_int(PERSIST_KEY_WX_TEMP, g_state.temp_c);
+      persist_write_string(PERSIST_KEY_WX_COND, g_state.conditions);
+    } else {
+      // A condition without a temperature is a status such as "NO WX".
+      g_state.wx_valid = false;
+    }
+    changed = true;
+  }
+  if ((t = dict_find(iter, MESSAGE_KEY_CITY))) {
+    copy_str(g_state.city, sizeof(g_state.city), t);
+    persist_write_string(PERSIST_KEY_WX_CITY, g_state.city);
+    changed = true;
+  }
+  return changed;
+}

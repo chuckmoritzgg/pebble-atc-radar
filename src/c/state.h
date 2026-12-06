@@ -1,0 +1,42 @@
+// state.h — everything the layers draw from, in one place.
+#pragma once
+#include <pebble.h>
+
+typedef enum {
+  SWEEP_ALWAYS   = 0,  // sweep runs continuously (second ticks, higher drain)
+  SWEEP_ON_FLICK = 1,  // sweep runs for a short while after a wrist flick
+  SWEEP_NEVER    = 2
+} SweepMode;
+
+#define DEFAULT_TARGET_TTL  7
+#define DEFAULT_STEPS_GOAL  10000
+#define SWEEP_FLICK_SECONDS 15
+
+typedef struct {
+  struct tm now;
+
+  // Settings (phone settings page, persisted on the watch)
+  SweepMode sweep_mode;
+  int       target_ttl;
+  int       steps_goal;
+
+  // Sweep: in SWEEP_ON_FLICK mode, the sweep is shown until this time.
+  time_t    sweep_until;
+
+  // Watch status
+  int  battery;
+  bool charging;
+  bool bt_ok;
+  int  steps;
+  int  hr;
+
+  // Weather, pushed by the phone (Pebble app weather plugin)
+  bool wx_valid;
+  int  temp_c;
+  char conditions[16];
+  char city[24];
+} AppState;
+
+extern AppState g_state;
+
+bool state_sweep_visible(void);

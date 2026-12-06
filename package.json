@@ -1,31 +1,76 @@
 {
-    "author": "MakeAwesomeHappen",
-    "dependencies": {},
+    "name": "pebble-atc-radar",
+    "author": "chuckmoritzgg",
+    "version": "2.0.0",
     "keywords": [
-        "pebble-app"
+        "pebble-app",
+        "watchface",
+        "aviation"
     ],
-    "name": "watchface-tutorial",
+    "private": true,
+    "dependencies": {
+        "@rebble/clay": "^1.1.0"
+    },
     "pebble": {
-        "capabilities": [
-            "location",
-            "health"
-        ],
-        "displayName": "Tutorial Watchface",
-        "enableMultiJS": true,
-        "messageKeys": [],
-        "projectType": "native",
-        "resources": {
-            "media": []
-        },
+        "displayName": "ATC Radar",
+        "uuid": "c5722319-55d5-40bf-9697-dd766ca61a77",
         "sdkVersion": "3",
+        "enableMultiJS": true,
+        "projectType": "native",
         "targetPlatforms": [
             "emery",
             "gabbro"
         ],
-        "uuid": "c5722319-55d5-40bf-9697-dd766ca61a77",
         "watchapp": {
             "watchface": true
+        },
+        "capabilities": [
+            "location",
+            "health",
+            "configurable"
+        ],
+        "usesPermissions": [
+            "Location"
+        ],
+        "messageKeys": [
+            "TEMPERATURE",
+            "CONDITIONS",
+            "CITY",
+            "AIRPORT_ICAO",
+            "AIRPORT_RANGE",
+            "AIRPORT_STATUS",
+            "RUNWAYS",
+            "RIVERS",
+            "SWEEP_MODE",
+            "TARGET_TTL",
+            "STEPS_GOAL",
+            "AIRPORT_TYPES",
+            "RADAR_RANGE",
+            "REQUEST_TRAFFIC",
+            "TRAFFIC",
+            "NEIGHBORS"
+        ],
+        "resources": {
+            "media": [
+                {
+                    "type": "font",
+                    "name": "FONT_CLOCK_44",
+                    "file": "fonts/B612-Bold.ttf",
+                    "characterRegex": "[0-9:]",
+                    "targetPlatforms": [
+                        "emery"
+                    ]
+                },
+                {
+                    "type": "font",
+                    "name": "FONT_CLOCK_48",
+                    "file": "fonts/B612-Bold.ttf",
+                    "characterRegex": "[0-9:]",
+                    "targetPlatforms": [
+                        "gabbro"
+                    ]
+                }
+            ]
         }
-    },
-    "version": "1.3.0"
+    }
 }
