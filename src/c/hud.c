@@ -99,52 +99,41 @@ void hud_draw_status(GContext *ctx) {
 
 #if defined(PBL_ROUND)
   // Battery and Bluetooth, top centre above the clock
-  draw_battery_icon(ctx, GRect(110, 6, 16, 8), g_state.battery, g_state.charging);
-  draw_bt_icon(ctx, 134, 4, g_state.bt_ok ? GColorOxfordBlue : GColorRed);
+  draw_battery_icon(ctx, GRect(108, 6, 16, 8), g_state.battery, g_state.charging);
+  draw_bt_icon(ctx, 134, 3, g_state.bt_ok ? GColorOxfordBlue : GColorRed);
 
   // Left of the scope: steps and heart rate
-  draw_steps_icon(ctx, 22, 126, GColorBlack);
-  text(ctx, stepbuf, FONT_KEY_GOTHIC_18_BOLD, GRect(2, 136, 50, 22), GTextAlignmentCenter, steps_col);
-  text(ctx, "❤", FONT_KEY_GOTHIC_18_BOLD, GRect(2, 164, 50, 20), GTextAlignmentCenter, GColorDarkCandyAppleRed);
-  text(ctx, hrbuf, FONT_KEY_GOTHIC_18_BOLD, GRect(2, 180, 50, 22), GTextAlignmentCenter, GColorBlack);
+  draw_steps_icon(ctx, 22, 112, GColorBlack);
+  text(ctx, stepbuf, FONT_KEY_GOTHIC_18_BOLD, GRect(2, 122, 50, 22), GTextAlignmentCenter, steps_col);
+  text(ctx, "\u2764", FONT_KEY_GOTHIC_18_BOLD, GRect(2, 150, 50, 20), GTextAlignmentCenter, GColorDarkCandyAppleRed);
+  text(ctx, hrbuf, FONT_KEY_GOTHIC_18_BOLD, GRect(2, 166, 50, 22), GTextAlignmentCenter, GColorBlack);
 
-  // Right of the scope: town, temperature, conditions
-  if (tempbuf[0])
-    text(ctx, tempbuf, FONT_KEY_GOTHIC_18_BOLD, GRect(208, 132, 50, 22), GTextAlignmentCenter, GColorBlack);
-  text(ctx, g_state.conditions, FONT_KEY_GOTHIC_18_BOLD, GRect(206, 154, 54, 22), GTextAlignmentCenter, GColorBlack);
-  text(ctx, g_state.city, FONT_KEY_GOTHIC_14_BOLD, GRect(206, 178, 54, 18), GTextAlignmentCenter, GColorDarkGreen);
-
-  // UTC, bottom centre over the scope edge
-  graphics_context_set_fill_color(ctx, GColorWhite);
-  graphics_fill_rect(ctx, GRect(CX - 44, 234, 88, 22), 0, GCornerNone);
+  // Town under the date; right of the scope: UTC, then weather
+  text(ctx, g_state.city, FONT_KEY_GOTHIC_14_BOLD, GRect(160, 86, 90, 18), GTextAlignmentLeft, GColorDarkGreen);
   graphics_context_set_text_color(ctx, GColorBlack);
-  graphics_draw_text(ctx, utime, f20, GRect(CX - 42, 234, 60, 20), GTextOverflowModeFill, GTextAlignmentLeft, NULL);
-  text(ctx, "UTC", FONT_KEY_GOTHIC_14_BOLD, GRect(CX + 16, 236, 28, 16), GTextAlignmentLeft, GColorDarkGreen);
+  graphics_draw_text(ctx, utime, f20, GRect(188, 104, 62, 20), GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+  text(ctx, "UTC", FONT_KEY_GOTHIC_14_BOLD, GRect(194, 122, 50, 16), GTextAlignmentCenter, GColorDarkGreen);
+  if (tempbuf[0])
+    text(ctx, tempbuf, FONT_KEY_GOTHIC_18_BOLD, GRect(204, 142, 50, 22), GTextAlignmentCenter, GColorBlack);
+  text(ctx, g_state.conditions, FONT_KEY_GOTHIC_18_BOLD, GRect(202, 162, 54, 22), GTextAlignmentCenter, GColorBlack);
 #else
   // Battery and Bluetooth, top left beside the clock
   draw_battery_icon(ctx, GRect(4, 6, 16, 8), g_state.battery, g_state.charging);
-  draw_bt_icon(ctx, 6, 18, g_state.bt_ok ? GColorOxfordBlue : GColorRed);
+  draw_bt_icon(ctx, 7, 18, g_state.bt_ok ? GColorOxfordBlue : GColorRed);
 
-  // Town, top right under the date
-  text(ctx, g_state.city, FONT_KEY_GOTHIC_14_BOLD, GRect(140, 62, 58, 18), GTextAlignmentRight, GColorDarkGreen);
+  // Top corners beside the scope: steps left; town and heart rate right
+  draw_steps_icon(ctx, 4, 70, GColorBlack);
+  text(ctx, stepbuf, FONT_KEY_GOTHIC_18_BOLD, GRect(2, 78, 50, 22), GTextAlignmentLeft, steps_col);
+  text(ctx, g_state.city, FONT_KEY_GOTHIC_14_BOLD, GRect(130, 61, 68, 18), GTextAlignmentRight, GColorDarkGreen);
+  text(ctx, "\u2764", FONT_KEY_GOTHIC_18_BOLD, GRect(180, 78, 18, 20), GTextAlignmentRight, GColorDarkCandyAppleRed);
+  text(ctx, hrbuf, FONT_KEY_GOTHIC_18_BOLD, GRect(140, 78, 40, 22), GTextAlignmentRight, GColorBlack);
 
-  // Bottom corners beside the scope: steps left, heart rate right
-  draw_steps_icon(ctx, 4, 172, GColorBlack);
-  text(ctx, stepbuf, FONT_KEY_GOTHIC_18_BOLD, GRect(2, 180, 50, 22), GTextAlignmentLeft, steps_col);
-  text(ctx, "❤", FONT_KEY_GOTHIC_18_BOLD, GRect(176, 164, 22, 20), GTextAlignmentRight, GColorDarkCandyAppleRed);
-  text(ctx, hrbuf, FONT_KEY_GOTHIC_18_BOLD, GRect(150, 180, 48, 22), GTextAlignmentRight, GColorBlack);
-
-  // Bottom strip: UTC left, weather right
-  int y = SCR_H - 24;
-  graphics_context_set_fill_color(ctx, GColorWhite);
-  graphics_fill_rect(ctx, GRect(0, y, SCR_W, 24), 0, GCornerNone);
-  graphics_context_set_stroke_color(ctx, GColorBlack);
-  graphics_draw_line(ctx, GPoint(0, y), GPoint(SCR_W, y));
+  // Bottom corners, no bar: UTC left, weather right. The scope stays whole.
+  text(ctx, "UTC", FONT_KEY_GOTHIC_14_BOLD, GRect(4, 186, 40, 16), GTextAlignmentLeft, GColorDarkGreen);
   graphics_context_set_text_color(ctx, GColorBlack);
-  graphics_draw_text(ctx, utime, f20, GRect(4, y + 2, 60, 20), GTextOverflowModeFill, GTextAlignmentLeft, NULL);
-  text(ctx, "UTC", FONT_KEY_GOTHIC_14_BOLD, GRect(62, y + 4, 28, 16), GTextAlignmentLeft, GColorDarkGreen);
-  char wxbuf[32];
-  snprintf(wxbuf, sizeof(wxbuf), "%s%s%s", tempbuf, tempbuf[0] ? " " : "", g_state.conditions);
-  text(ctx, wxbuf, FONT_KEY_GOTHIC_18_BOLD, GRect(90, y + 1, 106, 22), GTextAlignmentRight, GColorBlack);
+  graphics_draw_text(ctx, utime, f20, GRect(2, 202, 60, 20), GTextOverflowModeFill, GTextAlignmentLeft, NULL);
+  if (tempbuf[0])
+    text(ctx, tempbuf, FONT_KEY_GOTHIC_18_BOLD, GRect(144, 182, 54, 22), GTextAlignmentRight, GColorBlack);
+  text(ctx, g_state.conditions, FONT_KEY_GOTHIC_18_BOLD, GRect(138, 202, 60, 22), GTextAlignmentRight, GColorBlack);
 #endif
 }

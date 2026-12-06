@@ -17,6 +17,6 @@
 #define SCR_W 200
 #define SCR_H 228
 #define CX 100
-#define CY 138
+#define CY 146
 #define RADAR_R_MAX 78
 #endif

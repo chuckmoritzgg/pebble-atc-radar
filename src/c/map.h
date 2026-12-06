@@ -11,7 +11,9 @@ const char *map_icao(void);       // "----" until the phone has sent an airport
 bool        map_has_airport(void);
 const char *map_status(void);     // lookup status from the phone, e.g. "SEARCH"
 int         map_range_nm(void);   // radar range in NM (outer ring)
-int         map_px_per_nm(void);
+int         map_px_per_nm(void);   // may be 0 for wide ranges; prefer map_to_screen
+// Metres from the airport (x east, y north) to screen pixels.
+GPoint      map_to_screen(int32_t x_m, int32_t y_m);
 
 void        map_draw_rivers(GContext *ctx);
 void        map_draw_runways(GContext *ctx);

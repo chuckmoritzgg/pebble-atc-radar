@@ -43,7 +43,11 @@
             "RIVERS",
             "SWEEP_MODE",
             "TARGET_TTL",
-            "STEPS_GOAL"
+            "STEPS_GOAL",
+            "AIRPORT_TYPES",
+            "RADAR_RANGE",
+            "REQUEST_TRAFFIC",
+            "TRAFFIC"
         ],
         "resources": {
             "media": [

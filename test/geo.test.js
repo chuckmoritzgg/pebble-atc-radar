@@ -123,6 +123,41 @@ test('weather condition codes and units', function() {
   assert.strictEqual(weather.toCelsius(19.6), 20);
 });
 
+test('bundled airports: Solingen finds DUS, Cologne finds CGN', function() {
+  var airports = require(path.join(__dirname, '../src/pkjs/airports.js'));
+  var dus = airports.nearest(51.1652, 7.0671, 'LM');
+  assert.strictEqual(dus.icao, 'EDDL');
+  assert.strictEqual(airports.nearest(50.9375, 6.9603, 'L').icao, 'EDDK');
+  var rws = airports.runways(dus);
+  assert.strictEqual(rws.length, 2);
+  rws.forEach(function(r) {
+    var len = Math.sqrt(Math.pow(r.b.x - r.a.x, 2) + Math.pow(r.b.y - r.a.y, 2));
+    assert(len > 2500 && len < 3100, 'runway length ' + len);
+    // End a carries the 05 designator: bearing a -> b is about 053 degrees.
+    assert(/^05/.test(r.idA) && Math.abs(geo.bearing(r.a, r.b) - 53) < 3);
+  });
+});
+
+test('traffic is encoded relative to the airport, nearest first', function() {
+  var Module = require('module'), orig = Module._load;
+  Module._load = function(req) { if (req === 'message_keys') return {}; return orig.apply(this, arguments); };
+  var traffic = require(path.join(__dirname, '../src/pkjs/traffic.js'));
+  Module._load = orig;
+  var map = { lat: ARP.lat, lon: ARP.lon, rangeNm: 2 };
+  var near = offset(ARP.lat, ARP.lon, 90, 1000), far = offset(ARP.lat, ARP.lon, 0, 50000);
+  var bytes = traffic.encode([
+    { lat: far.lat, lon: far.lon, flight: 'FAR1', alt_baro: 30000, track: 0 },
+    { lat: near.lat, lon: near.lon, flight: 'DLH4AB  ', alt_baro: 2500, track: 233 },
+    { lat: near.lat, lon: near.lon, flight: 'TAXI', alt_baro: 'ground', track: 90 }
+  ], map);
+  assert.strictEqual(bytes[0], 2);                       // far one is outside the scope
+  var x10 = (bytes[1] | (bytes[2] << 8)) << 16 >> 16;
+  assert(Math.abs(x10 - 100) <= 1, 'x ' + x10);
+  assert.strictEqual(bytes[6] | (bytes[7] << 8), 25);     // FL025
+  assert.strictEqual(String.fromCharCode.apply(null, bytes.slice(8, 14)), 'DLH4AB');
+  assert.strictEqual(bytes[1 + 14 + 5] | (bytes[1 + 14 + 6] << 8), 0);   // ground
+});
+
 var failed = 0;
 tests.forEach(function(t) {
   try { t[1](); console.log('ok   ' + t[0]); }

@@ -1,31 +1,32 @@
-// airport.js — find the nearest aerodrome with an ICAO code and build its map
-// (runways and rivers) from OpenStreetMap via the Overpass API. No API key.
+// airport.js — the nearest airport and its map for the watch.
 //
-// The result is cached on the phone and only looked up again when the user
-// has moved, so Overpass is queried rarely.
+// The airport and its runways come from the bundled OurAirports list, so the
+// ICAO code and runways appear without any network lookup. Rivers come from
+// OpenStreetMap (Overpass API) and are added when that lookup works.
 var keys = require('message_keys');
 var geo = require('./geo');
+var airports = require('./airports');
 var messaging = require('./messaging');
+var settings = require('./settings');
 
 var OVERPASS_URLS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter'
 ];
-var SEARCH_RADIUS_M  = 150000;          // look for aerodromes within 150 km
-var MOVE_THRESHOLD_M = 2000;            // look again after moving 2 km
-var MAX_CACHE_AGE_MS = 7 * 24 * 3600 * 1000;
-var RIVER_BYTES_MAX  = 560;             // keeps the whole map message under 1 KB
-var CACHE_KEY        = 'atc-radar-airport-v1';
+var MOVE_THRESHOLD_M = 2000;              // look again after moving 2 km
+var RIVER_RETRY_MS   = 30 * 60 * 1000;    // retry failed river lookups
+var RIVER_BYTES_MAX  = 560;               // keeps the map message under 1 KB
+var CACHE_KEY        = 'atc-radar-airport-v2';
+var SCOPE_RADIUS_PX  = 78;                // RADAR_R_MAX in src/c/layout.h
 
-// Short status for the watch while there is no map yet, e.g. "SEARCH",
-// "NO APT" or "HTTP 429", so a failed lookup is visible on the wrist.
+var lastError = '';
+var lookupRunning = false;
+
 function sendStatus(text) {
   var dict = {};
   dict[keys.AIRPORT_STATUS] = text;
   messaging.send(dict);
 }
-
-var lastError = '';
 
 // GET, so no request body is needed (some phone JS runtimes drop it).
 function overpass(query, callback, urlIndex) {
@@ -33,99 +34,91 @@ function overpass(query, callback, urlIndex) {
   var url = OVERPASS_URLS[urlIndex] + '?data=' + encodeURIComponent(query);
   var xhr = new XMLHttpRequest();
   var done = false;
-  function finish(result) {
+  var timer = setTimeout(function() { fail('TIMEOUT'); }, 40000);
+  function fail(reason) {
     if (done) return;
     done = true;
     clearTimeout(timer);
-    callback(result);
-  }
-  function retry(reason) {
-    if (done) return;
     console.log('Overpass ' + OVERPASS_URLS[urlIndex] + ' failed: ' + reason);
     lastError = reason;
-    if (urlIndex + 1 < OVERPASS_URLS.length) {
-      done = true;
-      clearTimeout(timer);
-      overpass(query, callback, urlIndex + 1);
-    } else {
-      finish(null);
-    }
+    if (urlIndex + 1 < OVERPASS_URLS.length) overpass(query, callback, urlIndex + 1);
+    else callback(null);
   }
-  // Not every runtime supports xhr.timeout, so keep our own timer too.
-  var timer = setTimeout(function() { retry('TIMEOUT'); }, 40000);
   xhr.open('GET', url, true);
   xhr.onload = function() {
-    if (xhr.status !== 200) { retry('HTTP ' + xhr.status); return; }
-    try { finish(JSON.parse(xhr.responseText)); }
-    catch (e) { retry('BAD DATA'); }
+    if (done) return;
+    if (xhr.status !== 200) { fail('HTTP ' + xhr.status); return; }
+    var data;
+    try { data = JSON.parse(xhr.responseText); }
+    catch (e) {
+      console.log('Overpass reply was not JSON (' + (xhr.responseText || '').length + ' chars): ' +
+                  String(xhr.responseText || '').substring(0, 200));
+      fail('BAD DATA');
+      return;
+    }
+    if (data && data.remark && /error/i.test(data.remark)) { fail('OVP ERR'); return; }
+    done = true;
+    clearTimeout(timer);
+    callback(data);
   };
-  xhr.onerror = function() { retry('NET ERR'); };
+  xhr.onerror = function() { fail('NET ERR'); };
   xhr.send();
 }
 
-function aerodromeQuery(lat, lon) {
-  return '[out:json][timeout:25];' +
-         'nwr["aeroway"="aerodrome"]["icao"](around:' + SEARCH_RADIUS_M + ',' + lat + ',' + lon + ');' +
-         'out center tags;';
+function bboxAround(lat, lon, halfM) {
+  var dLat = halfM / 111195, dLon = halfM / (111195 * Math.cos(lat * Math.PI / 180));
+  return [lat - dLat, lon - dLon, lat + dLat, lon + dLon].map(function(v) { return v.toFixed(5); }).join(',');
 }
 
-// Runways inside the aerodrome's outline when it has one (so a neighbouring
-// airfield's runways are not mixed in), otherwise within 4 km of its point.
-function runwayQuery(ad) {
-  var sel;
-  if (ad.type === 'way' || ad.type === 'relation') {
-    sel = ad.type + '(' + ad.id + ');map_to_area->.ad;way["aeroway"="runway"](area.ad);';
-  } else {
-    sel = 'way["aeroway"="runway"](around:4000,' + ad.lat + ',' + ad.lon + ');';
-  }
-  return '[out:json][timeout:25];' + sel + 'out geom;';
-}
-
-// Rivers out to the screen corners of the chosen range.
+// Rivers around the airport, clipped by the server to the scope's square.
 function riverQuery(ad, rangeNm) {
-  var radius = Math.round(rangeNm * geo.M_PER_NM * 1.6);
+  var half = Math.min(rangeNm * geo.M_PER_NM * 1.5, 40000);
   return '[out:json][timeout:25];' +
-         'way["waterway"="river"](around:' + radius + ',' + ad.lat + ',' + ad.lon + ');' +
-         'out geom;';
+         'way["waterway"="river"](' + bboxAround(ad.lat, ad.lon, half) + ');' +
+         'out geom(' + bboxAround(ad.lat, ad.lon, half) + ');';
 }
 
-// Radius of the scope on the watch, in px (RADAR_R_MAX in src/c/layout.h).
-function watchRadiusPx() {
-  return 78;
+// Fallback when the bundled list has no runway positions for an airport.
+function runwayQuery(ad) {
+  return '[out:json][timeout:25];way["aeroway"="runway"](around:4000,' + ad.lat + ',' + ad.lon + ');out geom;';
 }
 
-function projectedRunways(ad, elements) {
+function riversFrom(ad, elements) {
   var project = geo.projector(ad.lat, ad.lon);
-  var runways = [];
+  return (elements || []).filter(function(el) {
+    return el.type === 'way' && el.geometry;
+  }).map(function(el) {
+    return el.geometry.filter(function(g) { return g; }).map(function(g) { return project(g.lat, g.lon); });
+  });
+}
+
+function runwaysFromOsm(ad, elements) {
+  var project = geo.projector(ad.lat, ad.lon);
+  var out = [];
   (elements || []).forEach(function(el) {
     if (el.type !== 'way' || !el.tags || el.tags.aeroway !== 'runway') return;
     var r = geo.runwayFromWay(el, project);
-    if (r) runways.push(r);
+    if (r) out.push(r);
   });
-  // Longest runways first, so the main ones survive the 12-runway limit.
+  return out;
+}
+
+function sortRunways(runways) {
   function len(r) { return Math.sqrt(Math.pow(r.b.x - r.a.x, 2) + Math.pow(r.b.y - r.a.y, 2)); }
-  runways.sort(function(a, b) { return len(b) - len(a); });
-  return runways;
+  return runways.slice().sort(function(a, b) { return len(b) - len(a); });
 }
 
-function projectedRivers(ad, elements) {
-  var project = geo.projector(ad.lat, ad.lon);
-  return (elements || []).filter(function(el) {
-    return el.type === 'way' && el.tags && el.tags.waterway === 'river';
-  }).map(function(el) {
-    return (el.geometry || []).map(function(g) { return project(g.lat, g.lon); });
-  });
-}
-
-// Turn the Overpass results into the map the watch expects.
-function buildMap(ad, runwayElements, riverElements, rangeNm) {
-  var runways = projectedRunways(ad, runwayElements);
-  if (!rangeNm) rangeNm = geo.rangeForRunways(runways);
+// The map the watch draws. riverLines: projected river polylines or [].
+function buildMap(ad, runways, riverLines, rangeSetting) {
+  runways = sortRunways(runways);
+  var rangeNm = Math.max(geo.rangeForRunways(runways), rangeSetting || 0);
   return {
     icao: ad.icao,
+    lat: ad.lat,
+    lon: ad.lon,
     rangeNm: rangeNm,
     runways: geo.encodeRunways(runways),
-    rivers: geo.encodeRivers(projectedRivers(ad, riverElements), rangeNm, watchRadiusPx(), RIVER_BYTES_MAX)
+    rivers: geo.encodeRivers(riverLines, rangeNm, SCOPE_RADIUS_PX, RIVER_BYTES_MAX)
   };
 }
 
@@ -148,59 +141,73 @@ function saveCache(entry) {
   catch (e) { console.log('Could not cache airport: ' + e.message); }
 }
 
-var lookupRunning = false;
+function currentMap() {
+  var c = loadCache();
+  return c && c.map ? c.map : null;
+}
 
-// pos: { lat, lon }. Looks up the nearest aerodrome if the cached one is stale.
-function update(pos) {
-  var cache = loadCache();
-  var fresh = cache && cache.map &&
-              (Date.now() - cache.time) < MAX_CACHE_AGE_MS &&
-              geo.distanceM(pos.lat, pos.lon, cache.lat, cache.lon) < MOVE_THRESHOLD_M;
-  if (fresh || lookupRunning) return;
-
-  lookupRunning = true;
-  if (!cache || !cache.map) sendStatus('SEARCH');
-  overpass(aerodromeQuery(pos.lat, pos.lon), function(res) {
-    var ad = res && geo.nearestAerodrome(res.elements, pos.lat, pos.lon);
-    if (!ad) {
-      lookupRunning = false;
-      console.log(res ? 'No aerodrome with an ICAO code found nearby' : 'Aerodrome lookup failed');
-      if (!cache || !cache.map) sendStatus(res ? 'NO APT' : lastError);
+function addRivers(entry, ad, runways, rangeSetting) {
+  overpass(riverQuery(ad, entry.map.rangeNm), function(res) {
+    lookupRunning = false;
+    if (!res) {
+      entry.riversOk = false;
+      entry.riverTry = Date.now();
+      saveCache(entry);
       return;
     }
-    if (cache && cache.map && cache.map.icao === ad.icao &&
-        (Date.now() - cache.mapTime) < MAX_CACHE_AGE_MS) {
-      // Same airport as before: just remember where we checked from.
-      cache.lat = pos.lat; cache.lon = pos.lon; cache.time = Date.now();
-      saveCache(cache);
-      lookupRunning = false;
-      return;
-    }
-    overpass(runwayQuery(ad), function(rwRes) {
-      if (!rwRes) {
-        lookupRunning = false;
-        if (!cache || !cache.map) sendStatus(lastError);
-        return;
-      }
-      var rangeNm = geo.rangeForRunways(projectedRunways(ad, rwRes.elements));
-      overpass(riverQuery(ad, rangeNm), function(rvRes) {
-        lookupRunning = false;
-        // Without rivers the map is still worth showing.
-        var map = buildMap(ad, rwRes.elements, rvRes ? rvRes.elements : [], rangeNm);
-        console.log('Nearest aerodrome ' + ad.icao + ' (' + ad.name + '), ' +
-                    Math.round(ad.distanceM / 1000) + ' km away, range ' + map.rangeNm + ' NM');
-        saveCache({ lat: pos.lat, lon: pos.lon, time: Date.now(), mapTime: Date.now(), map: map });
-        sendMap(map);
-      });
-    });
+    entry.map = buildMap(ad, runways, riversFrom(ad, res.elements), rangeSetting);
+    entry.riversOk = true;
+    saveCache(entry);
+    sendMap(entry.map);
   });
 }
 
-// Send the cached map, e.g. after the watchface was reinstalled.
-function resendCached() {
+// pos: { lat, lon }. force: rebuild even if the cached map still fits.
+function update(pos, force) {
+  if (lookupRunning) return;
+  var s = settings.get();
+  var key = s.airportTypes + '/' + s.rangeNm;
   var cache = loadCache();
-  if (cache && cache.map) sendMap(cache.map);
+  var near = cache && cache.map && cache.key === key &&
+             geo.distanceM(pos.lat, pos.lon, cache.lat, cache.lon) < MOVE_THRESHOLD_M;
+  var riversDue = cache && !cache.riversOk && (Date.now() - (cache.riverTry || 0)) > RIVER_RETRY_MS;
+  if (near && !force && !riversDue) return;
+
+  var ad = airports.nearest(pos.lat, pos.lon, s.airportTypes);
+  if (!ad) { sendStatus('NO APT'); return; }
+
+  var sameAirport = cache && cache.map && cache.key === key && cache.map.icao === ad.icao;
+  if (sameAirport && cache.riversOk && !force) {
+    cache.lat = pos.lat; cache.lon = pos.lon;
+    saveCache(cache);
+    return;
+  }
+
+  console.log('Nearest airport ' + ad.icao + ', ' + Math.round(ad.distanceM / 1000) + ' km away');
+  lookupRunning = true;
+  function withRunways(runways) {
+    // Send the airport and runways now; rivers follow when Overpass answers.
+    var entry = { key: key, lat: pos.lat, lon: pos.lon, map: buildMap(ad, runways, [], s.rangeNm), riversOk: false };
+    saveCache(entry);
+    sendMap(entry.map);
+    addRivers(entry, ad, runways, s.rangeNm);
+  }
+  var bundled = airports.runways(ad);
+  if (bundled.length) {
+    withRunways(bundled);
+  } else {
+    overpass(runwayQuery(ad), function(res) {
+      withRunways(res ? runwaysFromOsm(ad, res.elements) : []);
+    });
+  }
 }
 
-module.exports = { update: update, sendStatus: sendStatus, resendCached: resendCached, buildMap: buildMap,
-                   runwayQuery: runwayQuery, riverQuery: riverQuery };
+function resendCached() {
+  var map = currentMap();
+  if (map) sendMap(map);
+}
+
+module.exports = {
+  update: update, resendCached: resendCached, sendStatus: sendStatus,
+  currentMap: currentMap, buildMap: buildMap, riverQuery: riverQuery
+};

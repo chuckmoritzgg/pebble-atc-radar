@@ -5,6 +5,36 @@ module.exports = [
   {
     type: 'section',
     items: [
+      { type: 'heading', defaultValue: 'Airport' },
+      {
+        type: 'radiogroup',
+        messageKey: 'AIRPORT_TYPES',
+        label: 'Show the nearest',
+        defaultValue: 'LM',
+        options: [
+          { label: 'Large or medium airport', value: 'LM' },
+          { label: 'Large airport only', value: 'L' }
+        ]
+      },
+      {
+        type: 'select',
+        messageKey: 'RADAR_RANGE',
+        label: 'Radar range',
+        description: 'Auto fits the runways. A wider range shows more traffic.',
+        defaultValue: '0',
+        options: [
+          { label: 'Auto', value: '0' },
+          { label: '5 NM', value: '5' },
+          { label: '10 NM', value: '10' },
+          { label: '20 NM', value: '20' },
+          { label: '40 NM', value: '40' }
+        ]
+      }
+    ]
+  },
+  {
+    type: 'section',
+    items: [
       { type: 'heading', defaultValue: 'Radar sweep' },
       {
         type: 'radiogroup',
@@ -21,6 +51,7 @@ module.exports = [
         type: 'slider',
         messageKey: 'TARGET_TTL',
         label: 'Target fade (seconds)',
+        description: 'Targets are real aircraft from ADS-B, painted as the sweep passes.',
         defaultValue: 7,
         min: 2,
         max: 20,

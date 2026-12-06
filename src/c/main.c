@@ -21,6 +21,14 @@ static bool      s_tap_subscribed = false;
 
 static void tick_handler(struct tm *t, TimeUnits changed);
 
+// Ask the phone for live traffic (it answers with TRAFFIC).
+static void request_traffic(void) {
+  DictionaryIterator *iter;
+  if (app_message_outbox_begin(&iter) != APP_MSG_OK) return;
+  dict_write_uint8(iter, MESSAGE_KEY_REQUEST_TRAFFIC, 1);
+  app_message_outbox_send();
+}
+
 bool state_sweep_visible(void) {
   switch (g_state.sweep_mode) {
     case SWEEP_ALWAYS:   return true;
@@ -47,6 +55,8 @@ static void update_tick_subscription(void) {
 
 static void tick_handler(struct tm *t, TimeUnits changed) {
   g_state.now = *t;
+  // Fresh traffic every 10 s while the sweep is showing
+  if (s_tick_unit == SECOND_UNIT && state_sweep_visible() && t->tm_sec % 10 == 0) request_traffic();
   if (s_tick_unit == SECOND_UNIT && !state_sweep_visible()) {
     // Flick sweep ran out: drop back to minute ticks and clear the scope.
     radar_clear_targets();
@@ -59,7 +69,9 @@ static void tick_handler(struct tm *t, TimeUnits changed) {
 
 static void tap_handler(AccelAxisType axis, int32_t direction) {
   if (g_state.sweep_mode != SWEEP_ON_FLICK) return;
+  bool was_visible = state_sweep_visible();
   g_state.sweep_until = time(NULL) + SWEEP_FLICK_SECONDS;
+  if (!was_visible) request_traffic();
   update_tick_subscription();
   layer_mark_dirty(s_scope_layer);
 }
@@ -109,6 +121,7 @@ static void health_handler(HealthEventType event, void *ctx) {
 static void inbox_handler(DictionaryIterator *iter, void *ctx) {
   bool settings_changed = settings_update_from_dict(iter);
   bool map_changed      = map_update_from_dict(iter);
+  if (radar_update_traffic(iter)) layer_mark_dirty(s_scope_layer);
   if (settings_changed) apply_settings();
   if (settings_changed || map_changed) mark_all_dirty();
 }
@@ -192,6 +205,7 @@ static void init(void) {
   app_message_register_inbox_received(inbox_handler);
   app_message_register_inbox_dropped(inbox_dropped_handler);
   app_message_open(1024, 64);
+  if (state_sweep_visible()) request_traffic();
 }
 
 static void deinit(void) {

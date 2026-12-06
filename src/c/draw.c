@@ -113,14 +113,20 @@ void draw_steps_icon(GContext *ctx, int x, int y, GColor col) {
   graphics_fill_rect(ctx, GRect(x + 9, y + 3, 4, 5), 1, GCornersAll);
 }
 
+// Bluetooth rune, 9 x 14 px: a vertical stem, two arrowheads on the right,
+// and two strokes crossing to the left.
 void draw_bt_icon(GContext *ctx, int x, int y, GColor col) {
+  GPoint top  = GPoint(x + 4, y);
+  GPoint bot  = GPoint(x + 4, y + 13);
+  GPoint rtop = GPoint(x + 8, y + 3);
+  GPoint rbot = GPoint(x + 8, y + 10);
+  GPoint ltop = GPoint(x, y + 3);
+  GPoint lbot = GPoint(x, y + 10);
   graphics_context_set_stroke_color(ctx, col);
   graphics_context_set_stroke_width(ctx, 1);
-  graphics_draw_line(ctx, GPoint(x + 4, y),      GPoint(x + 4, y + 10));
-  graphics_draw_line(ctx, GPoint(x + 4, y),      GPoint(x + 8, y + 3));
-  graphics_draw_line(ctx, GPoint(x + 8, y + 3),  GPoint(x + 4, y + 5));
-  graphics_draw_line(ctx, GPoint(x + 4, y + 5),  GPoint(x + 8, y + 7));
-  graphics_draw_line(ctx, GPoint(x + 8, y + 7),  GPoint(x + 4, y + 10));
-  graphics_draw_line(ctx, GPoint(x + 4, y),      GPoint(x + 1, y + 3));
-  graphics_draw_line(ctx, GPoint(x + 4, y + 10), GPoint(x + 1, y + 7));
+  graphics_draw_line(ctx, top, bot);      // stem
+  graphics_draw_line(ctx, top, rtop);     // upper arrowhead
+  graphics_draw_line(ctx, rtop, lbot);    // ...crossing down to the left
+  graphics_draw_line(ctx, bot, rbot);     // lower arrowhead
+  graphics_draw_line(ctx, rbot, ltop);    // ...crossing up to the left
 }

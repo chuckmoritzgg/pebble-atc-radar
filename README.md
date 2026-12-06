@@ -10,16 +10,18 @@ Platforms: **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).
 
 - **Big digital clock** at the top, in B612 Bold, the font Airbus designed
   for cockpit displays (bundled as a custom font, SIL Open Font License).
-- **ICAO code** of the nearest aerodrome, under the clock. Until the first
-  lookup has worked it shows the lookup status instead (SEARCH, NO GPS,
-  NO APT, or a network error such as HTTP 429).
+- **ICAO code** of the nearest large or medium airport, under the clock
+  (NO GPS until the phone has a position fix).
 - **Runways** with thresholds, centre lines, extended centre lines and
   designators (e.g. 05R / 23L), to scale.
-- **Range rings** every NM. The range (1 to 9 NM) is chosen so all runways fit.
+- **Range rings**. The range fits the runways automatically, or is set to
+  5, 10, 20 or 40 NM in the settings.
 - **Rivers** near the airport, in blue, clipped to the scope.
 - **Hour and minute hands** as radar blips with callsigns.
-- **Radar sweep** with fading ghost targets: always, never, or for 15 seconds
-  after a wrist flick (the default, to save battery).
+- **Radar sweep** painting **real aircraft** from live ADS-B data, each with
+  a track vector, callsign and flight level, fading after the sweep passes.
+  The sweep runs always, never, or for 15 seconds after a wrist flick (the
+  default, to save battery).
 - Local time and date, UTC, battery, Bluetooth, steps (green once the daily
   goal is reached), heart rate, weather and town.
 
@@ -31,18 +33,24 @@ All lookups run on the phone (PebbleKit JS) and need no API keys.
   the same weather the Pebble app shows. It pushes updates when the weather
   changes. Temperatures are shown in °C. On an older Pebble app without
   plugins, the watchface falls back to [Open-Meteo](https://open-meteo.com).
-- **Nearest airport, runways and rivers**: [OpenStreetMap](https://www.openstreetmap.org)
-  through the [Overpass API](https://overpass-api.de). The phone looks again
-  only after you have moved 2 km, and the watch keeps the last map, so it
-  shows instantly and works without a connection.
+- **Nearest airport and runways**: [OurAirports](https://ourairports.com/data/)
+  (public domain), bundled in the app as `src/pkjs/airports_data.js`, so it
+  needs no network. Rebuild it with `tools/build_airports.py`.
+- **Rivers**: [OpenStreetMap](https://www.openstreetmap.org) through the
+  [Overpass API](https://overpass-api.de), looked up once per airport and
+  retried every 30 minutes if it fails. The watch keeps the last map.
+- **Traffic**: [adsb.lol](https://adsb.lol) with
+  [airplanes.live](https://airplanes.live) as a fallback, fetched every 10
+  seconds while the sweep is showing.
 - **Town name**: OpenStreetMap Nominatim.
 
-Map data © OpenStreetMap contributors, ODbL.
+River data © OpenStreetMap contributors, ODbL. Traffic data from adsb.lol (ODbL).
 
 ## Settings
 
-Open the watchface's settings in the Pebble app to choose the sweep mode, how
-long targets take to fade, and your daily step goal. (Watchfaces do not get
+Open the watchface's settings in the Pebble app to choose large or medium
+airports, the radar range, the sweep mode, how long targets take to fade, and
+your daily step goal. (Watchfaces do not get
 button presses, so there is no on-watch menu.)
 
 ## Code layout
@@ -51,12 +59,14 @@ button presses, so there is no on-watch menu.)
 | --- | --- |
 | `src/c/main.c` | Window, layers, system events, AppMessage inbox |
 | `src/c/map.c` | Decodes, stores and draws the airport map (runways, rivers) |
-| `src/c/radar.c` | Range rings, sweep, ghost targets, clock hands |
+| `src/c/radar.c` | Range rings, sweep, live traffic targets, clock hands |
 | `src/c/hud.c` | ICAO code, time, date and the status corners |
 | `src/c/settings.c` | Settings and last weather, kept in persistent storage |
 | `src/c/draw.c` | Dithered lines and fills, status icons |
 | `src/pkjs/index.js` | Phone entry point |
-| `src/pkjs/airport.js` | Nearest-airport lookup and map building (Overpass) |
+| `src/pkjs/airport.js` | Builds the airport map (bundled runways, OSM rivers) |
+| `src/pkjs/airports.js` | Nearest airport from the bundled list |
+| `src/pkjs/traffic.js` | Live ADS-B traffic for the sweep |
 | `src/pkjs/geo.js` | Projection, runway extraction, river clipping, byte encoding |
 | `src/pkjs/weather.js` | Weather plugin subscription, Open-Meteo fallback |
 | `src/pkjs/config.js` | Settings page (Clay) |

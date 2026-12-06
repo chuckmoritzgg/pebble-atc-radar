@@ -4,7 +4,7 @@
 // the aerodrome reference point, x east, y north):
 //
 //   AIRPORT_ICAO   cstring, e.g. "EDDL"
-//   AIRPORT_RANGE  int, radar range in NM (1..9)
+//   AIRPORT_RANGE  int, radar range in NM (1..40)
 //   RUNWAYS        bytes: count, then per runway
 //                  x1 y1 x2 y2 (int16 each), width_m (uint8),
 //                  designator of end 1 (3 chars), of end 2 (3 chars), NUL padded
@@ -27,6 +27,7 @@
 #define RIVER_CHUNKS     4
 
 #define DEFAULT_RANGE_NM 2
+#define MAX_RANGE_NM     40
 
 static char    s_icao[8] = "----";
 static char    s_status[12] = "";
@@ -42,15 +43,16 @@ static int16_t rd16(const uint8_t *p) {
 
 int map_range_nm(void)  { return s_range_nm; }
 int map_px_per_nm(void) { return RADAR_R_MAX / s_range_nm; }
+
+GPoint map_to_screen(int32_t x_m, int32_t y_m) {
+  int32_t div = 1852 * s_range_nm;
+  return GPoint(CX + (int)(x_m * RADAR_R_MAX / div), CY - (int)(y_m * RADAR_R_MAX / div));
+}
 const char *map_icao(void) { return s_icao; }
 const char *map_status(void) { return s_status; }
 bool map_has_airport(void) { return strcmp(s_icao, "----") != 0; }
 
-static GPoint to_screen(int32_t x_m, int32_t y_m) {
-  int32_t div = 1852 * s_range_nm;
-  return GPoint(CX + (int)(x_m * RADAR_R_MAX / div),
-                CY - (int)(y_m * RADAR_R_MAX / div));
-}
+#define to_screen map_to_screen
 
 // ── Persistence ─────────────────────────────────────────────────────────────
 static void save_rivers(void) {
@@ -69,7 +71,7 @@ void map_load(void) {
     persist_read_string(PERSIST_KEY_MAP_ICAO, s_icao, sizeof(s_icao));
   if (persist_exists(PERSIST_KEY_MAP_RANGE))
     s_range_nm = persist_read_int(PERSIST_KEY_MAP_RANGE);
-  if (s_range_nm < 1 || s_range_nm > 9) s_range_nm = DEFAULT_RANGE_NM;
+  if (s_range_nm < 1 || s_range_nm > MAX_RANGE_NM) s_range_nm = DEFAULT_RANGE_NM;
   if (persist_exists(PERSIST_KEY_MAP_RUNWAYS)) {
     s_rwy_len = persist_get_size(PERSIST_KEY_MAP_RUNWAYS);
     if (s_rwy_len > RUNWAY_BLOB_MAX) s_rwy_len = 0;
@@ -105,7 +107,7 @@ bool map_update_from_dict(DictionaryIterator *iter) {
   }
   if ((t = dict_find(iter, MESSAGE_KEY_AIRPORT_RANGE))) {
     int r = (int)t->value->int32;
-    if (r >= 1 && r <= 9) {
+    if (r >= 1 && r <= MAX_RANGE_NM) {
       s_range_nm = r;
       persist_write_int(PERSIST_KEY_MAP_RANGE, s_range_nm);
       changed = true;
@@ -183,9 +185,9 @@ static bool inside_radar(GPoint p) {
 }
 
 // Extended centre line from a threshold outward (ux, uy: unit vector * 1024).
-static void draw_extension(GContext *ctx, GPoint thr, int ux, int uy, int ppnm) {
-  int solid = ppnm / 2;
-  int total = ppnm * 17 / 10;
+static void draw_extension(GContext *ctx, GPoint thr, int ux, int uy) {
+  int solid = RADAR_R_MAX / (2 * s_range_nm);           // 0.5 NM
+  int total = RADAR_R_MAX * 17 / (10 * s_range_nm);     // 1.7 NM
   GPoint end = GPoint(thr.x + ux * solid / 1024, thr.y + uy * solid / 1024);
   draw_line_alpha(ctx, thr, end, GColorBlack, ALPHA_100);
   for (int s = solid + 3; s < total; s += 10) {
@@ -213,7 +215,6 @@ static void draw_designator(GContext *ctx, const uint8_t *src, GPoint thr, int u
 void map_draw_runways(GContext *ctx) {
   if (s_rwy_len < 1) return;
   int count = s_rwy[0];
-  int ppnm  = map_px_per_nm();
   for (int r = 0; r < count && 1 + (r + 1) * RUNWAY_REC_LEN <= s_rwy_len; r++) {
     const uint8_t *rec = s_rwy + 1 + r * RUNWAY_REC_LEN;
     GPoint p1 = to_screen(rd16(rec),     rd16(rec + 2));
@@ -222,12 +223,13 @@ void map_draw_runways(GContext *ctx) {
 
     int dx = p2.x - p1.x, dy = p2.y - p1.y;
     int len = isqrt32((int32_t)dx * dx + (int32_t)dy * dy);
-    if (len < 2) continue;
+    if (len < 1) len = 1;
     int ux = dx * 1024 / len, uy = dy * 1024 / len;   // along the runway, p1 -> p2
 
     // Half width in px: real width, but never thinner than 2 px so it reads.
-    int hw = width_m * ppnm / (2 * 1852);
-    if (hw < 2) hw = 2;
+    int hw = width_m * RADAR_R_MAX / (2 * 1852 * s_range_nm);
+    if (hw < 1) hw = 1;
+    if (len >= 16 && hw < 2) hw = 2;
     if (hw > 4) hw = 4;
 
     // Runway: a solid dark strip with a dashed white centre line.
@@ -244,8 +246,10 @@ void map_draw_runways(GContext *ctx) {
       }
     }
     // Extended centre lines, outward from each threshold
-    draw_extension(ctx, p1, -ux, -uy, ppnm);
-    draw_extension(ctx, p2,  ux,  uy, ppnm);
+    // At wide ranges the runways are tiny: skip extensions and numbers.
+    if (len < 16) continue;
+    draw_extension(ctx, p1, -ux, -uy);
+    draw_extension(ctx, p2,  ux,  uy);
     // Designators: end 1's number is painted at p1, end 2's at p2
     draw_designator(ctx, rec + 9,  p1, -ux, -uy);
     draw_designator(ctx, rec + 12, p2,  ux,  uy);
