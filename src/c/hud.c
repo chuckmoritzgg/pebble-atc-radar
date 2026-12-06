@@ -101,7 +101,7 @@ void hud_draw_status(GContext *ctx) {
   // Map status (e.g. "RIV TIMEOUT") on the scope, lower left
   if (map_has_airport() && map_status()[0]) {
     GPoint p = polar(CX, CY, RADAR_R_MAX - 18, 205);
-    text(ctx, map_status(), FONT_KEY_GOTHIC_14_BOLD, GRect(p.x - 30, p.y - 9, 76, 16),
+    text(ctx, map_status(), FONT_KEY_GOTHIC_14_BOLD, GRect(p.x - 30, p.y - 9, 112, 16),
          GTextAlignmentLeft, GColorDarkGray);
   }
   GFont  f20 = fonts_get_system_font(FONT_KEY_LECO_20_BOLD_NUMBERS);

@@ -53,9 +53,10 @@ function overpass(query, callback, urlIndex) {
     console.log('Overpass reply: ' + (xhr.responseText || '').length + ' chars');
     try { data = JSON.parse(xhr.responseText); }
     catch (e) {
-      console.log('Overpass reply was not JSON (' + (xhr.responseText || '').length + ' chars): ' +
-                  String(xhr.responseText || '').substring(0, 200));
-      fail('BAD DATA');
+      var txt = String(xhr.responseText || '');
+      console.log('Overpass reply was not JSON (' + txt.length + ' chars): ' + txt.substring(0, 200));
+      // Length and first character, to tell a cut-off reply from an error page
+      fail('BAD ' + txt.length + ' ' + txt.replace(/\s/g, '').substring(0, 1));
       return;
     }
     if (data && data.remark && /error/i.test(data.remark)) { fail('OVP ERR'); return; }
@@ -72,14 +73,39 @@ function bboxAround(lat, lon, halfM) {
   return [lat - dLat, lon - dLon, lat + dLat, lon + dLon].map(function(v) { return v.toFixed(5); }).join(',');
 }
 
-// Rivers around the airport, clipped by the server to the scope's square.
-function riverQuery(ad, rangeNm) {
-  var half = Math.min(rangeNm * geo.M_PER_NM * 1.5, 40000);
-  // "skel" drops the tags (the Rhine carries its name in dozens of
-  // languages), which keeps the reply small for the phone.
-  return '[out:json][timeout:25];' +
-         'way["waterway"="river"](' + bboxAround(ad.lat, ad.lon, half) + ');' +
-         'out skel geom(' + bboxAround(ad.lat, ad.lon, half) + ');';
+// Rivers are fetched in small square tiles: each reply stays a few KB,
+// because the phone's runtime fails on large replies. "skel" drops the tags
+// (the Rhine carries its name in dozens of languages).
+var RIVER_TILE_M = 3000;
+var RIVER_TILES_MAX = 6;          // per side
+
+function riverTiles(ad, rangeNm) {
+  var half = rangeNm * geo.M_PER_NM * 1.05;          // just covers the scope circle
+  var n = Math.min(RIVER_TILES_MAX, Math.max(1, Math.ceil(2 * half / RIVER_TILE_M)));
+  var dLat = half / 111195, dLon = half / (111195 * Math.cos(ad.lat * Math.PI / 180));
+  var tiles = [];
+  for (var i = 0; i < n; i++) {
+    for (var j = 0; j < n; j++) {
+      var s = ad.lat - dLat + 2 * dLat * i / n, w = ad.lon - dLon + 2 * dLon * j / n;
+      var bbox = [s, w, s + 2 * dLat / n, w + 2 * dLon / n].map(function(v) { return v.toFixed(5); }).join(',');
+      tiles.push('[out:json][timeout:25];way["waterway"="river"](' + bbox + ');out skel geom(' + bbox + ');');
+    }
+  }
+  return tiles;
+}
+
+// callback(lines, failedTiles, totalTiles)
+function fetchRivers(ad, rangeNm, callback) {
+  var tiles = riverTiles(ad, rangeNm), lines = [], failed = 0, i = 0;
+  function next() {
+    if (i >= tiles.length) { callback(lines, failed, tiles.length); return; }
+    overpass(tiles[i++], function(res) {
+      if (res) lines = lines.concat(riversFrom(ad, res.elements));
+      else failed++;
+      setTimeout(next, 300);     // be gentle with the public servers
+    });
+  }
+  next();
 }
 
 // Fallback when the bundled list has no runway positions for an airport.
@@ -151,22 +177,23 @@ function currentMap() {
 }
 
 function addRivers(entry, ad, runways, rangeSetting) {
-  overpass(riverQuery(ad, entry.map.rangeNm), function(res) {
+  fetchRivers(ad, entry.map.rangeNm, function(lines, failed, total) {
     lookupRunning = false;
-    if (!res) {
+    console.log('Rivers: ' + lines.length + ' pieces, ' + failed + ' of ' + total + ' tiles failed');
+    if (failed === total) {
       entry.riversOk = false;
       entry.riverTry = Date.now();
       saveCache(entry);
-      sendStatus('RIV ' + lastError);   // shown small under the ICAO code
+      sendStatus('RIV ' + lastError);   // shown small on the scope
       return;
     }
-    var lines = riversFrom(ad, res.elements);
-    console.log('Rivers: ' + lines.length + ' ways');
     entry.map = buildMap(ad, runways, lines, rangeSetting);
-    entry.riversOk = true;
+    // Retry later if some tiles failed, but keep what arrived.
+    entry.riversOk = failed === 0;
+    if (failed) entry.riverTry = Date.now();
     saveCache(entry);
     sendMap(entry.map);
-    sendStatus(lines.length ? '' : 'NO RIVER');
+    sendStatus(failed ? 'RIV ' + failed + '/' + total + ' ' + lastError : (lines.length ? '' : 'NO RIVER'));
   });
 }
 
@@ -217,5 +244,5 @@ function resendCached() {
 
 module.exports = {
   update: update, resendCached: resendCached, sendStatus: sendStatus,
-  currentMap: currentMap, buildMap: buildMap, riverQuery: riverQuery
+  currentMap: currentMap, buildMap: buildMap, riverTiles: riverTiles
 };

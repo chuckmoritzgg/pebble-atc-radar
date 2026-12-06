@@ -286,8 +286,8 @@ void map_draw_runways(GContext *ctx) {
     if (hw < 2) hw = 2;
     if (hw > 4) hw = 4;
 
-    // Runway: a solid dark strip with a dashed white centre line.
-    graphics_context_set_stroke_color(ctx, GColorBlack);
+    // Runway: a solid dark grey strip with a dashed white centre line.
+    graphics_context_set_stroke_color(ctx, GColorDarkGray);
     graphics_context_set_stroke_width(ctx, 2 * hw + 1);
     graphics_draw_line(ctx, p1, p2);
     graphics_context_set_stroke_width(ctx, 1);
