@@ -14,9 +14,9 @@ static GFont s_clock_font;
 
 void hud_init(void) {
 #if defined(PBL_ROUND)
-  s_clock_font = fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_CLOCK_48));
+  s_clock_font = fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_CLOCK_58));
 #else
-  s_clock_font = fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_CLOCK_44));
+  s_clock_font = fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_CLOCK_53));
 #endif
 }
 
@@ -30,21 +30,21 @@ static void text(GContext *ctx, const char *s, const char *font, GRect r, GTextA
 
 // ── Header: clock, ICAO, date ───────────────────────────────────────────────
 #if defined(PBL_ROUND)
-#define CLOCK_RECT  GRect(0, 12, SCR_W, 56)
-#define ICAO_RECT   GRect(20, 54, 104, 28)
+#define CLOCK_RECT  GRect(0, 16, SCR_W, 66)
+#define ICAO_RECT   GRect(20, 64, 104, 28)
 #define ICAO_ALIGN  GTextAlignmentRight
-#define DATE_RECT   GRect(134, 59, 100, 22)
+#define DATE_RECT   GRect(134, 69, 100, 22)
 #define DATE_ALIGN  GTextAlignmentLeft
-#define QUIET_RECT  GRect(4, 88, 46, 16)      // left of the scope, above the steps
-#define QUIET_ALIGN GTextAlignmentCenter
+#define STATUS_Y    214     // map / ADS-B status, bottom of the scope
+#define QUIET_Y     234     // STBY pill, below the scope
 #else
-#define CLOCK_RECT  GRect(0, -4, SCR_W, 52)
-#define ICAO_RECT   GRect(4, 38, 96, 28)
+#define CLOCK_RECT  GRect(0, -7, SCR_W, 64)
+#define ICAO_RECT   GRect(4, 41, 96, 28)
 #define ICAO_ALIGN  GTextAlignmentLeft
-#define DATE_RECT   GRect(100, 43, 96, 22)
+#define DATE_RECT   GRect(100, 46, 96, 22)
 #define DATE_ALIGN  GTextAlignmentRight
-#define QUIET_RECT  GRect(160, 2, 38, 16)     // top right, beside the clock
-#define QUIET_ALIGN GTextAlignmentRight
+#define STATUS_Y    193
+#define QUIET_Y     212
 #endif
 
 void hud_draw_header(GContext *ctx) {
@@ -99,17 +99,16 @@ void hud_draw_status(GContext *ctx) {
 
   GColor steps_col = g_state.steps >= g_state.steps_goal ? GColorIslamicGreen : GColorBlack;
 
-  // Map status (e.g. "RIV TIMEOUT") on the scope, lower left
+  // Map or ADS-B status (e.g. "ADSB NET") at the bottom of the scope
   if (map_has_airport() && map_status()[0]) {
-    GPoint p = polar(CX, CY, RADAR_R_MAX - 18, 205);
-    text(ctx, map_status(), FONT_KEY_GOTHIC_14_BOLD, GRect(p.x - 30, p.y - 9, 150, 16),
-         GTextAlignmentLeft, GColorDarkGray);
+    text(ctx, map_status(), FONT_KEY_GOTHIC_14_BOLD, GRect(CX - 50, STATUS_Y, 100, 16),
+         GTextAlignmentCenter, GColorDarkGray);
   }
   GFont  f20 = fonts_get_system_font(FONT_KEY_LECO_20_BOLD_NUMBERS);
 
   // Quiet Time: the watch is silent, like a transponder set to standby.
   if (g_state.quiet)
-    text(ctx, "STBY", FONT_KEY_GOTHIC_14_BOLD, QUIET_RECT, QUIET_ALIGN, GColorOrange);
+    draw_pill(ctx, "STBY", fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD), CX, QUIET_Y, GColorWhite, GColorOrange);
 
 #if defined(PBL_ROUND)
   // Battery and Bluetooth, top centre above the clock
@@ -135,11 +134,11 @@ void hud_draw_status(GContext *ctx) {
   draw_bt_icon(ctx, 7, 18, g_state.bt_ok ? GColorOxfordBlue : GColorRed);
 
   // Top corners beside the scope: steps left; town and heart rate right
-  draw_steps_icon(ctx, 4, 68, GColorBlack);
-  text(ctx, stepbuf, FONT_KEY_GOTHIC_18_BOLD, GRect(2, 76, 50, 22), GTextAlignmentLeft, steps_col);
-  text(ctx, g_state.city, FONT_KEY_GOTHIC_14_BOLD, GRect(130, 61, 68, 18), GTextAlignmentRight, GColorDarkGreen);
-  text(ctx, "\u2764", FONT_KEY_GOTHIC_18_BOLD, GRect(180, 78, 18, 20), GTextAlignmentRight, GColorDarkCandyAppleRed);
-  text(ctx, hrbuf, FONT_KEY_GOTHIC_18_BOLD, GRect(140, 78, 40, 22), GTextAlignmentRight, GColorBlack);
+  draw_steps_icon(ctx, 4, 71, GColorBlack);
+  text(ctx, stepbuf, FONT_KEY_GOTHIC_18_BOLD, GRect(2, 79, 50, 22), GTextAlignmentLeft, steps_col);
+  text(ctx, g_state.city, FONT_KEY_GOTHIC_14_BOLD, GRect(130, 64, 68, 18), GTextAlignmentRight, GColorDarkGreen);
+  text(ctx, "\u2764", FONT_KEY_GOTHIC_18_BOLD, GRect(180, 80, 18, 20), GTextAlignmentRight, GColorDarkCandyAppleRed);
+  text(ctx, hrbuf, FONT_KEY_GOTHIC_18_BOLD, GRect(140, 80, 40, 22), GTextAlignmentRight, GColorBlack);
 
   // Bottom corners, no bar: UTC left, weather right. The scope stays whole.
   text(ctx, "UTC", FONT_KEY_GOTHIC_14_BOLD, GRect(4, 186, 40, 16), GTextAlignmentLeft, GColorDarkGreen);

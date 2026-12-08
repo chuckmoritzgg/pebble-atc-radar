@@ -54,7 +54,7 @@
             "media": [
                 {
                     "type": "font",
-                    "name": "FONT_CLOCK_44",
+                    "name": "FONT_CLOCK_53",
                     "file": "fonts/B612-Bold.ttf",
                     "characterRegex": "[0-9:]",
                     "targetPlatforms": [
@@ -63,7 +63,7 @@
                 },
                 {
                     "type": "font",
-                    "name": "FONT_CLOCK_48",
+                    "name": "FONT_CLOCK_58",
                     "file": "fonts/B612-Bold.ttf",
                     "characterRegex": "[0-9:]",
                     "targetPlatforms": [

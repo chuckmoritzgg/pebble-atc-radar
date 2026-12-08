@@ -26,9 +26,10 @@ Platforms: **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).
   (apart from one lookup when the watchface opens), and old targets fade
   from the scope after a few minutes. Traffic on the ground (taxiing or
   parked aircraft and airport vehicles) is left off. The sweep runs always,
-  never, or for 15 seconds after a wrist flick (the default, to save battery).
-- **Quiet Time**: an orange `STBY` (a transponder on standby) shows while
-  the watch is silenced.
+  never, or while the traffic is live after a wrist flick (the default, to save
+  battery).
+- **Quiet Time**: an orange `STBY` pill (a transponder on standby) shows
+  below the scope while the watch is silenced.
 - Local time and date, UTC, battery, Bluetooth, steps (green once the daily
   goal is reached), heart rate, weather and town.
 
@@ -52,7 +53,8 @@ All lookups run on the phone (PebbleKit JS) and need no API keys.
   as a fallback, no keys. adsb.lol allows 500 requests a day per address, and
   airplanes.live no longer serves non-feeders. A feed that rate-limits is
   paused as long as it asks. If both fail, the scope shows each feed's error,
-  e.g. `ADSB FI 429 LOL TO`.
+  e.g. `ADSB NET` or `FI 429 LOL TO`. A feed is paused only after three
+  failures in a row (or as long as a 429 asks).
 - **Town name**: OpenStreetMap Nominatim.
 
 Rivers from Natural Earth (public domain). Traffic data from adsb.fi and adsb.lol.

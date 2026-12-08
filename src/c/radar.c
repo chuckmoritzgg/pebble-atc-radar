@@ -138,12 +138,17 @@ void radar_draw_sweep(GContext *ctx) {
   if (state_sweep_visible()) draw_sweep(ctx, g_state.now.tm_sec * 6);
 }
 
+// Hand blip: a bold square on a white halo, with a track vector.
+#define BLIP_HALF 6
 static void draw_blip(GContext *ctx, GPoint p, GPoint vec, GColor col) {
   graphics_context_set_stroke_color(ctx, col);
-  graphics_context_set_stroke_width(ctx, 2);
+  graphics_context_set_stroke_width(ctx, 3);
   graphics_draw_line(ctx, p, vec);
+  graphics_context_set_stroke_width(ctx, 1);
+  graphics_context_set_fill_color(ctx, GColorWhite);
+  graphics_fill_rect(ctx, GRect(p.x - BLIP_HALF - 1, p.y - BLIP_HALF - 1, 2 * BLIP_HALF + 3, 2 * BLIP_HALF + 3), 0, GCornerNone);
   graphics_context_set_fill_color(ctx, col);
-  graphics_fill_rect(ctx, GRect(p.x - 5, p.y - 5, 11, 11), 0, GCornerNone);
+  graphics_fill_rect(ctx, GRect(p.x - BLIP_HALF, p.y - BLIP_HALF, 2 * BLIP_HALF + 1, 2 * BLIP_HALF + 1), 0, GCornerNone);
   graphics_context_set_fill_color(ctx, GColorWhite);
   graphics_fill_rect(ctx, GRect(p.x - 1, p.y - 1, 3, 3), 0, GCornerNone);
 }
@@ -157,11 +162,11 @@ void radar_draw_hands(GContext *ctx) {
 
   GPoint hr_pt   = polar(CX, CY, r_hr,  hr_ang);
   GPoint min_pt  = polar(CX, CY, r_min, min_ang);
-  GPoint hr_vec  = polar(hr_pt.x,  hr_pt.y,  12, hr_ang);
-  GPoint min_vec = polar(min_pt.x, min_pt.y, 12, min_ang);
+  GPoint hr_vec  = polar(hr_pt.x,  hr_pt.y,  15, hr_ang);
+  GPoint min_vec = polar(min_pt.x, min_pt.y, 15, min_ang);
 
-  draw_dashed_bold_line(ctx, GPoint(CX, CY), hr_pt,  GColorDarkCandyAppleRed, 3, 6, 3);
-  draw_dashed_bold_line(ctx, GPoint(CX, CY), min_pt, GColorOxfordBlue,        3, 6, 3);
+  draw_dashed_bold_line(ctx, GPoint(CX, CY), hr_pt,  GColorDarkCandyAppleRed, 3, 9, 2);
+  draw_dashed_bold_line(ctx, GPoint(CX, CY), min_pt, GColorOxfordBlue,        3, 9, 2);
   draw_blip(ctx, hr_pt,  hr_vec,  GColorDarkCandyAppleRed);
   draw_blip(ctx, min_pt, min_vec, GColorOxfordBlue);
 
@@ -180,10 +185,27 @@ static GRect on_screen(GRect r) {
   return r;
 }
 
-// Beside the blip, on whichever side keeps the label further inside the
-// scope, away from the corner readouts.
-static GPoint label_spot(GPoint p, int ang) {
-  GPoint a = polar(p.x, p.y, 17, ang + 90), b = polar(p.x, p.y, 17, ang - 90);
+#define LABEL_HW 20   // label box half width
+#define LABEL_HH 8    // and half height
+
+// Signed difference b - a in degrees, -180..180
+static int ang_diff(int a, int b) {
+  int d = ((b - a) % 360 + 360) % 360;
+  return d > 180 ? d - 360 : d;
+}
+
+// Beside the blip, square to the hand and far enough out that the box
+// clears the blip, its vector and the hand line whatever the hand's angle.
+// When the other hand is near, the label goes on the side away from it;
+// otherwise on whichever side keeps it further inside the scope.
+static GPoint label_spot(GPoint p, int ang, int other_ang) {
+  int32_t s = sin_lookup(DEG_ANG(ang + 90)), c = cos_lookup(DEG_ANG(ang + 90));
+  int ax = abs(s) * 100 / TRIG_MAX_RATIO, ay = abs(c) * 100 / TRIG_MAX_RATIO;
+  int dist = (LABEL_HW * ax + LABEL_HH * ay + (BLIP_HALF + 1) * (ax + ay)) / 100 + 3;
+  GPoint a = polar(p.x, p.y, dist, ang + 90), b = polar(p.x, p.y, dist, ang - 90);
+  int d = ang_diff(ang, other_ang);
+  if (d > 0 && d < 60)   return b;     // other hand just clockwise: go anticlockwise
+  if (d < 0 && d > -60)  return a;
   int da = (a.x - CX) * (a.x - CX) + (a.y - CY) * (a.y - CY);
   int db = (b.x - CX) * (b.x - CX) + (b.y - CY) * (b.y - CY);
   return da <= db ? a : b;
@@ -200,10 +222,10 @@ void radar_draw_hand_labels(GContext *ctx) {
   char hcall[8], mcall[8];
   snprintf(hcall, sizeof(hcall), "DLH%02d", now->tm_hour % 100);
   snprintf(mcall, sizeof(mcall), "KLM%02d", now->tm_min % 100);
-  GPoint htxt = label_spot(hr_pt, hr_ang);
-  GPoint mtxt = label_spot(min_pt, min_ang);
-  draw_text_boxed(ctx, hcall, f14, on_screen(GRect(htxt.x - 20, htxt.y - 9, 40, 16)),
+  GPoint htxt = label_spot(hr_pt, hr_ang, min_ang);
+  GPoint mtxt = label_spot(min_pt, min_ang, hr_ang);
+  draw_text_boxed(ctx, hcall, f14, on_screen(GRect(htxt.x - LABEL_HW, htxt.y - 9, 2 * LABEL_HW, 16)),
                   GTextAlignmentCenter, GColorDarkCandyAppleRed);
-  draw_text_boxed(ctx, mcall, f14, on_screen(GRect(mtxt.x - 20, mtxt.y - 9, 40, 16)),
+  draw_text_boxed(ctx, mcall, f14, on_screen(GRect(mtxt.x - LABEL_HW, mtxt.y - 9, 2 * LABEL_HW, 16)),
                   GTextAlignmentCenter, GColorOxfordBlue);
 }

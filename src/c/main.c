@@ -60,7 +60,7 @@ static void update_quiet(void) {
 bool state_sweep_visible(void) {
   switch (g_state.sweep_mode) {
     case SWEEP_ALWAYS:   return true;
-    case SWEEP_ON_FLICK: return time(NULL) < g_state.sweep_until;
+    case SWEEP_ON_FLICK: return time(NULL) < g_state.live_until;
     default:             return false;
   }
 }
@@ -94,12 +94,11 @@ static void tick_handler(struct tm *t, TimeUnits changed) {
   else                       layer_mark_dirty(s_sweep_layer);
 }
 
-// A wrist flick starts (or extends) the live traffic window, and in flick
-// mode shows the sweep for a few seconds.
+// A wrist flick starts (or extends) the live traffic window; in flick mode
+// the sweep runs for as long as the window lasts.
 static void tap_handler(AccelAxisType axis, int32_t direction) {
   start_live_window();
   if (g_state.sweep_mode != SWEEP_ON_FLICK) return;
-  g_state.sweep_until = time(NULL) + SWEEP_FLICK_SECONDS;
   update_tick_subscription();
   layer_mark_dirty(s_sweep_layer);
 }

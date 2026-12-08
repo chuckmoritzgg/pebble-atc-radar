@@ -254,7 +254,7 @@ test('traffic: adsb.fi first, a 429 pauses it, adsb.lol fills in, errors named',
     now += 20000; lolOk = false;
     traffic.request(map);
     assert.strictEqual(urls.length, 3, 'adsb.fi still paused (Retry-After 120 s)');
-    assert.strictEqual(sent.pop()[keys.AIRPORT_STATUS], 'ADSB FI WAIT LOL 429');
+    assert.strictEqual(sent.pop()[keys.AIRPORT_STATUS], 'FI WAIT LOL 429');
     now += 130000;
     traffic.request(map);
     assert(/adsb\.fi/.test(urls[3]), 'adsb.fi asked again after its wait');
@@ -272,6 +272,13 @@ test('ground traffic and airport vehicles are left off the scope', function() {
   ], map);
   assert.strictEqual(bytes[0], 1);
   assert.strictEqual(String.fromCharCode.apply(null, bytes.slice(8, 12)), 'EWG1');
+});
+
+test('feed errors fit the scope', function() {
+  var traffic = require(path.join(__dirname, '../src/pkjs/traffic.js'));
+  assert.strictEqual(traffic.errorText(['FI NET', 'LOL NET']), 'ADSB NET');
+  assert.strictEqual(traffic.errorText(['FI WAIT', 'LOL WAIT']), 'ADSB WAIT');
+  assert.strictEqual(traffic.errorText(['FI 429', 'LOL TO']), 'FI 429 LOL TO');
 });
 
 var failed = 0;

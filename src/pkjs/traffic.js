@@ -64,8 +64,11 @@ function fetchFeed(i, lat, lon, radiusNm, callback, errors) {
     clearTimeout(timer);
     console.log('Traffic feed ' + feed.name + ' failed: ' + reason);
     fails[feed.name] = (fails[feed.name] || 0) + 1;
-    // Back off a failing feed: 30 s, 1, 2, 4 ... up to 30 minutes
-    if (reason !== '429') pause(feed, Math.min(1800, 30 * Math.pow(2, fails[feed.name] - 1)));
+    // A single NET or TO is usually the phone's own connection, so a feed is
+    // only paused after three failures in a row: 30 s, 1, 2 ... up to 30 min.
+    // Otherwise one blip would lock both feeds out of a 2-minute live window.
+    var n = fails[feed.name];
+    if (reason !== '429' && n >= 3) pause(feed, Math.min(1800, 30 * Math.pow(2, n - 3)));
     errors.push(feed.name + ' ' + reason);
     fetchFeed(i + 1, lat, lon, radiusNm, callback, errors);
   }
@@ -136,8 +139,8 @@ function encode(aircraft, map) {
 }
 
 // map: the current airport map ({ lat, lon, rangeNm }).
-// A failed lookup shows as a small status on the scope naming each feed's
-// error, e.g. "ADSB FI 429 LOL TO"; a good lookup clears it.
+// A failed lookup shows as a small status on the scope (see errorText);
+// a good lookup clears it.
 var lastStatus = '';
 function status(text) {
   if (text === lastStatus) return;
@@ -145,6 +148,14 @@ function status(text) {
   var dict = {};
   dict[keys.AIRPORT_STATUS] = text;
   messaging.send(dict);
+}
+
+// Short enough for the scope: "ADSB NET" when every feed failed the same
+// way, else each feed and its reason, e.g. "FI 429 LOL TO".
+function errorText(errors) {
+  var reasons = errors.map(function(e) { return e.split(' ')[1] || '?'; });
+  var same = reasons.every(function(r) { return r === reasons[0]; });
+  return same ? 'ADSB ' + reasons[0] : errors.join(' ');
 }
 
 function request(map) {
@@ -156,7 +167,7 @@ function request(map) {
   var radius = Math.min(250, Math.max(5, Math.ceil(map.rangeNm * 1.1)));
   fetchFeed(0, map.lat, map.lon, radius, function(aircraft, errors) {
     running = 0;
-    if (!aircraft) { status('ADSB ' + errors.join(' ')); return; }
+    if (!aircraft) { status(errorText(errors)); return; }
     var dict = {};
     dict[keys.TRAFFIC] = encode(aircraft, map);
     console.log('Traffic: ' + aircraft.length + ' aircraft, ' + dict[keys.TRAFFIC][0] + ' in the scope');
@@ -165,4 +176,4 @@ function request(map) {
   });
 }
 
-module.exports = { request: request, encode: encode, onGround: onGround };
+module.exports = { request: request, encode: encode, onGround: onGround, errorText: errorText };

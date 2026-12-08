@@ -4,13 +4,12 @@
 
 typedef enum {
   SWEEP_ALWAYS   = 0,  // sweep runs continuously (second ticks, higher drain)
-  SWEEP_ON_FLICK = 1,  // sweep runs for a short while after a wrist flick
+  SWEEP_ON_FLICK = 1,  // sweep runs while traffic is live after a wrist flick
   SWEEP_NEVER    = 2
 } SweepMode;
 
 #define DEFAULT_TARGET_TTL  7
 #define DEFAULT_STEPS_GOAL  10000
-#define SWEEP_FLICK_SECONDS 15
 #define LIVE_WINDOW_SECONDS 120    // traffic stays live this long after a flick
 #define LIVE_REFRESH_MS     10000  // and is refreshed this often meanwhile
 
@@ -22,10 +21,8 @@ typedef struct {
   int       target_ttl;
   int       steps_goal;
 
-  // Sweep: in SWEEP_ON_FLICK mode, the sweep is shown until this time.
-  time_t    sweep_until;
-
-  // Live traffic: fetched every LIVE_REFRESH_MS until this time.
+  // Live traffic: fetched every LIVE_REFRESH_MS until this time. In
+  // SWEEP_ON_FLICK mode the sweep runs until then too.
   time_t    live_until;
 
   // Watch status
