@@ -35,12 +35,16 @@ static void text(GContext *ctx, const char *s, const char *font, GRect r, GTextA
 #define ICAO_ALIGN  GTextAlignmentRight
 #define DATE_RECT   GRect(134, 59, 100, 22)
 #define DATE_ALIGN  GTextAlignmentLeft
+#define QUIET_RECT  GRect(4, 88, 46, 16)      // left of the scope, above the steps
+#define QUIET_ALIGN GTextAlignmentCenter
 #else
 #define CLOCK_RECT  GRect(0, -4, SCR_W, 52)
 #define ICAO_RECT   GRect(4, 38, 96, 28)
 #define ICAO_ALIGN  GTextAlignmentLeft
 #define DATE_RECT   GRect(100, 43, 96, 22)
 #define DATE_ALIGN  GTextAlignmentRight
+#define QUIET_RECT  GRect(160, 2, 38, 16)     // top right, beside the clock
+#define QUIET_ALIGN GTextAlignmentRight
 #endif
 
 void hud_draw_header(GContext *ctx) {
@@ -102,6 +106,10 @@ void hud_draw_status(GContext *ctx) {
          GTextAlignmentLeft, GColorDarkGray);
   }
   GFont  f20 = fonts_get_system_font(FONT_KEY_LECO_20_BOLD_NUMBERS);
+
+  // Quiet Time: the watch is silent, like a transponder set to standby.
+  if (g_state.quiet)
+    text(ctx, "STBY", FONT_KEY_GOTHIC_14_BOLD, QUIET_RECT, QUIET_ALIGN, GColorOrange);
 
 #if defined(PBL_ROUND)
   // Battery and Bluetooth, top centre above the clock

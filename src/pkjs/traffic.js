@@ -1,8 +1,9 @@
 // traffic.js — real aircraft around the airport for the radar sweep, from
 // community ADS-B feeds (adsb.fi, adsb.lol; free, no key).
 //
-// The watch asks (REQUEST_TRAFFIC) while the sweep is showing; the phone
-// answers with up to MAX_TARGETS aircraft inside the scope.
+// The watch asks (REQUEST_TRAFFIC) every 10 s for two minutes after a wrist
+// flick, and once when the watchface opens; the phone answers with up to
+// MAX_TARGETS airborne aircraft inside the scope.
 //
 // TRAFFIC bytes: count, then per aircraft
 //   x, y      int16, tens of metres from the airport (x east, y north)
@@ -23,7 +24,7 @@ var FEEDS = [
   { name: 'LOL', url: function(lat, lon, nm) { return 'https://api.adsb.lol/v2/point/' + lat + '/' + lon + '/' + nm; } }
 ];
 var MAX_TARGETS = 20;
-var MIN_INTERVAL_MS = 15000;   // never ask more often than this
+var MIN_INTERVAL_MS = 8000;    // never ask more often than this (watch asks every 10 s)
 var running = 0;            // start time of the running lookup, 0 if none
 var lastFetch = 0;
 var pausedUntil = {};       // feed name -> time it may be asked again
@@ -96,6 +97,15 @@ function push16(bytes, v) {
   bytes.push(v & 0xFF, (v >> 8) & 0xFF);
 }
 
+// Left off the scope: anything reporting "on ground" (taxiing or parked
+// aircraft, and the many fitted airport vehicles), and surface vehicles or
+// obstacles by ADS-B emitter category (C1 emergency vehicle, C2 service
+// vehicle, C3 obstacle) even if they claim an altitude.
+function onGround(a) {
+  if (a.alt_baro === 'ground') return true;
+  return /^C[1-3]$/.test(String(a.category || ''));
+}
+
 // aircraft: readsb-style records. Returns the TRAFFIC byte array.
 function encode(aircraft, map) {
   var project = geo.projector(map.lat, map.lon);
@@ -106,7 +116,8 @@ function encode(aircraft, map) {
     var p = project(a.lat, a.lon);
     var d = Math.sqrt(p.x * p.x + p.y * p.y);
     if (d > limit) return;
-    var alt = a.alt_baro === 'ground' ? 0 : Number(a.alt_baro || a.alt_geom || 0);
+    if (onGround(a)) return;
+    var alt = Number(a.alt_baro || a.alt_geom || 0);
     var call = String(a.flight || a.r || a.hex || '').trim().toUpperCase().substring(0, 7);
     list.push({ p: p, d: d, track: Number(a.track || a.true_heading || 0), level: Math.max(0, Math.round(alt / 100)), call: call });
   });
@@ -154,4 +165,4 @@ function request(map) {
   });
 }
 
-module.exports = { request: request, encode: encode };
+module.exports = { request: request, encode: encode, onGround: onGround };
