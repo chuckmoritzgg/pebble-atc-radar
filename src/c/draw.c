@@ -144,3 +144,13 @@ void draw_text_boxed(GContext *ctx, const char *s, GFont font, GRect r, GTextAli
   graphics_context_set_text_color(ctx, col);
   graphics_draw_text(ctx, s, font, r, GTextOverflowModeFill, align, NULL);
 }
+
+void draw_pill(GContext *ctx, const char *s, GFont font, int cx, int y, GColor fg, GColor bg) {
+  GRect big = GRect(cx - 50, y - 3, 100, 18);
+  GSize sz = graphics_text_layout_get_content_size(s, font, big, GTextOverflowModeFill, GTextAlignmentCenter);
+  int w = sz.w + 10;
+  graphics_context_set_fill_color(ctx, bg);
+  graphics_fill_rect(ctx, GRect(cx - w / 2, y, w, 15), 7, GCornersAll);
+  graphics_context_set_text_color(ctx, fg);
+  graphics_draw_text(ctx, s, font, big, GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+}

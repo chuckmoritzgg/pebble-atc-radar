@@ -1,8 +1,9 @@
 // traffic.js — real aircraft around the airport for the radar sweep, from
 // community ADS-B feeds (adsb.fi, adsb.lol; free, no key).
 //
-// The watch asks (REQUEST_TRAFFIC) while the sweep is showing; the phone
-// answers with up to MAX_TARGETS aircraft inside the scope.
+// The watch asks (REQUEST_TRAFFIC) every 10 s for two minutes after a wrist
+// flick, and once when the watchface opens; the phone answers with up to
+// MAX_TARGETS airborne aircraft inside the scope.
 //
 // TRAFFIC bytes: count, then per aircraft
 //   x, y      int16, tens of metres from the airport (x east, y north)
@@ -23,7 +24,7 @@ var FEEDS = [
   { name: 'LOL', url: function(lat, lon, nm) { return 'https://api.adsb.lol/v2/point/' + lat + '/' + lon + '/' + nm; } }
 ];
 var MAX_TARGETS = 20;
-var MIN_INTERVAL_MS = 15000;   // never ask more often than this
+var MIN_INTERVAL_MS = 8000;    // never ask more often than this (watch asks every 10 s)
 var running = 0;            // start time of the running lookup, 0 if none
 var lastFetch = 0;
 var pausedUntil = {};       // feed name -> time it may be asked again
@@ -63,8 +64,11 @@ function fetchFeed(i, lat, lon, radiusNm, callback, errors) {
     clearTimeout(timer);
     console.log('Traffic feed ' + feed.name + ' failed: ' + reason);
     fails[feed.name] = (fails[feed.name] || 0) + 1;
-    // Back off a failing feed: 30 s, 1, 2, 4 ... up to 30 minutes
-    if (reason !== '429') pause(feed, Math.min(1800, 30 * Math.pow(2, fails[feed.name] - 1)));
+    // A single NET or TO is usually the phone's own connection, so a feed is
+    // only paused after three failures in a row: 30 s, 1, 2 ... up to 30 min.
+    // Otherwise one blip would lock both feeds out of a 2-minute live window.
+    var n = fails[feed.name];
+    if (reason !== '429' && n >= 3) pause(feed, Math.min(1800, 30 * Math.pow(2, n - 3)));
     errors.push(feed.name + ' ' + reason);
     fetchFeed(i + 1, lat, lon, radiusNm, callback, errors);
   }
@@ -96,6 +100,15 @@ function push16(bytes, v) {
   bytes.push(v & 0xFF, (v >> 8) & 0xFF);
 }
 
+// Left off the scope: anything reporting "on ground" (taxiing or parked
+// aircraft, and the many fitted airport vehicles), and surface vehicles or
+// obstacles by ADS-B emitter category (C1 emergency vehicle, C2 service
+// vehicle, C3 obstacle) even if they claim an altitude.
+function onGround(a) {
+  if (a.alt_baro === 'ground') return true;
+  return /^C[1-3]$/.test(String(a.category || ''));
+}
+
 // aircraft: readsb-style records. Returns the TRAFFIC byte array.
 function encode(aircraft, map) {
   var project = geo.projector(map.lat, map.lon);
@@ -106,7 +119,8 @@ function encode(aircraft, map) {
     var p = project(a.lat, a.lon);
     var d = Math.sqrt(p.x * p.x + p.y * p.y);
     if (d > limit) return;
-    var alt = a.alt_baro === 'ground' ? 0 : Number(a.alt_baro || a.alt_geom || 0);
+    if (onGround(a)) return;
+    var alt = Number(a.alt_baro || a.alt_geom || 0);
     var call = String(a.flight || a.r || a.hex || '').trim().toUpperCase().substring(0, 7);
     list.push({ p: p, d: d, track: Number(a.track || a.true_heading || 0), level: Math.max(0, Math.round(alt / 100)), call: call });
   });
@@ -125,8 +139,8 @@ function encode(aircraft, map) {
 }
 
 // map: the current airport map ({ lat, lon, rangeNm }).
-// A failed lookup shows as a small status on the scope naming each feed's
-// error, e.g. "ADSB FI 429 LOL TO"; a good lookup clears it.
+// A failed lookup shows as a small status on the scope (see errorText);
+// a good lookup clears it.
 var lastStatus = '';
 function status(text) {
   if (text === lastStatus) return;
@@ -134,6 +148,14 @@ function status(text) {
   var dict = {};
   dict[keys.AIRPORT_STATUS] = text;
   messaging.send(dict);
+}
+
+// Short enough for the scope: "ADSB NET" when every feed failed the same
+// way, else each feed and its reason, e.g. "FI 429 LOL TO".
+function errorText(errors) {
+  var reasons = errors.map(function(e) { return e.split(' ')[1] || '?'; });
+  var same = reasons.every(function(r) { return r === reasons[0]; });
+  return same ? 'ADSB ' + reasons[0] : errors.join(' ');
 }
 
 function request(map) {
@@ -145,7 +167,7 @@ function request(map) {
   var radius = Math.min(250, Math.max(5, Math.ceil(map.rangeNm * 1.1)));
   fetchFeed(0, map.lat, map.lon, radius, function(aircraft, errors) {
     running = 0;
-    if (!aircraft) { status('ADSB ' + errors.join(' ')); return; }
+    if (!aircraft) { status(errorText(errors)); return; }
     var dict = {};
     dict[keys.TRAFFIC] = encode(aircraft, map);
     console.log('Traffic: ' + aircraft.length + ' aircraft, ' + dict[keys.TRAFFIC][0] + ' in the scope');
@@ -154,4 +176,4 @@ function request(map) {
   });
 }
 
-module.exports = { request: request, encode: encode };
+module.exports = { request: request, encode: encode, onGround: onGround, errorText: errorText };

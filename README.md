@@ -12,7 +12,7 @@ Platforms: **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).
   for cockpit displays (bundled as a custom font, SIL Open Font License).
 - **ICAO code** of the nearest large or medium airport, under the clock
   (NO GPS until the phone has a position fix).
-- **Runways** with centre lines, extended centre lines and designators
+- **Runways** with centre lines, extended centre lines out to 10 NM and designators
   (e.g. 05R / 23L) in small grey type placed so they never overlap, to scale;
   when zoomed out the airport keeps a minimum size.
 - **Range rings**. The range fits the runways automatically, or is set to
@@ -20,10 +20,16 @@ Platforms: **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).
 - **Rivers** near the airport, a smooth rough outline in blue, clipped to the scope.
 - **Neighbouring airports** inside the scope, in grey with their ICAO code.
 - **Hour and minute hands** as radar blips labelled DLH + hour and KLM + minute.
-- **Real aircraft** from live ADS-B data, always shown, each with a track
-  vector, callsign and flight level. Refreshed every minute, or every 20
-  seconds while the radar sweep runs. The sweep runs always, never, or for
-  15 seconds after a wrist flick (the default, to save battery).
+- **Real aircraft** from live ADS-B data, each with a track vector,
+  callsign and flight level. A wrist flick makes the traffic live for two
+  minutes, refreshed every 10 seconds; without a flick nothing is fetched
+  (apart from one lookup when the watchface opens), and old targets fade
+  from the scope after a few minutes. Traffic on the ground (taxiing or
+  parked aircraft and airport vehicles) is left off. The sweep runs always,
+  never, or while the traffic is live after a wrist flick (the default, to save
+  battery).
+- **Quiet Time**: an orange `STBY` pill (a transponder on standby) shows
+  below the scope while the watch is silenced.
 - Local time and date, UTC, battery, Bluetooth, steps (green once the daily
   goal is reached), heart rate, weather and town.
 
@@ -47,7 +53,8 @@ All lookups run on the phone (PebbleKit JS) and need no API keys.
   as a fallback, no keys. adsb.lol allows 500 requests a day per address, and
   airplanes.live no longer serves non-feeders. A feed that rate-limits is
   paused as long as it asks. If both fail, the scope shows each feed's error,
-  e.g. `ADSB FI 429 LOL TO`.
+  e.g. `ADSB NET` or `FI 429 LOL TO`. A feed is paused only after three
+  failures in a row (or as long as a 429 asks).
 - **Town name**: OpenStreetMap Nominatim.
 
 Rivers from Natural Earth (public domain). Traffic data from adsb.fi and adsb.lol.

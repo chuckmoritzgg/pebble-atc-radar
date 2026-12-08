@@ -372,10 +372,12 @@ void map_draw_runways(GContext *ctx) {
         GColorWhite, ALPHA_100);
     }
 
-    // Extended centre lines: 0.5 NM solid then dashed to 1.7 NM at true
-    // scale; in proportion to the runway when the airport is scaled up.
+    // Extended centre lines: 0.5 NM solid then dashed out to 10 NM (cut
+    // at the scope edge); the solid part follows the runway when the
+    // airport is scaled up.
     int solid = zoomed ? len / 4 : RADAR_R_MAX / (2 * s_range_nm);
-    int total = zoomed ? len * 3 / 4 : RADAR_R_MAX * 17 / (10 * s_range_nm);
+    int total = RADAR_R_MAX * 10 / s_range_nm;
+    if (total < solid + 8) total = solid + 8;
     draw_extension(ctx, p1, -ux, -uy, solid, total);
     draw_extension(ctx, p2,  ux,  uy, solid, total);
     // Put numbers on the side away from the other runways.

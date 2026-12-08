@@ -150,12 +150,11 @@ test('traffic is encoded relative to the airport, nearest first', function() {
     { lat: near.lat, lon: near.lon, flight: 'DLH4AB  ', alt_baro: 2500, track: 233 },
     { lat: near.lat, lon: near.lon, flight: 'TAXI', alt_baro: 'ground', track: 90 }
   ], map);
-  assert.strictEqual(bytes[0], 2);                       // far one is outside the scope
+  assert.strictEqual(bytes[0], 1);                       // far one outside, taxiing one on the ground
   var x10 = (bytes[1] | (bytes[2] << 8)) << 16 >> 16;
   assert(Math.abs(x10 - 100) <= 1, 'x ' + x10);
   assert.strictEqual(bytes[6] | (bytes[7] << 8), 25);     // FL025
   assert.strictEqual(String.fromCharCode.apply(null, bytes.slice(8, 14)), 'DLH4AB');
-  assert.strictEqual(bytes[1 + 14 + 5] | (bytes[1 + 14 + 6] << 8), 0);   // ground
 });
 
 test('rivers: the Rhine near EDDL comes from bundled data, smooth, no network', function() {
@@ -251,15 +250,35 @@ test('traffic: adsb.fi first, a 429 pauses it, adsb.lol fills in, errors named',
     assert(/api\.adsb\.lol/.test(urls[1]));
     assert.strictEqual(sent.filter(function(d) { return d[keys.TRAFFIC]; }).pop()[keys.TRAFFIC][0], 1);
     traffic.request(map);
-    assert.strictEqual(urls.length, 2, 'not again within 15 s');
+    assert.strictEqual(urls.length, 2, 'not again within 8 s');
     now += 20000; lolOk = false;
     traffic.request(map);
     assert.strictEqual(urls.length, 3, 'adsb.fi still paused (Retry-After 120 s)');
-    assert.strictEqual(sent.pop()[keys.AIRPORT_STATUS], 'ADSB FI WAIT LOL 429');
+    assert.strictEqual(sent.pop()[keys.AIRPORT_STATUS], 'FI WAIT LOL 429');
     now += 130000;
     traffic.request(map);
     assert(/adsb\.fi/.test(urls[3]), 'adsb.fi asked again after its wait');
   } finally { Date.now = realNow; }
+});
+
+test('ground traffic and airport vehicles are left off the scope', function() {
+  var traffic = require(path.join(__dirname, '../src/pkjs/traffic.js'));
+  var map = { lat: ARP.lat, lon: ARP.lon, rangeNm: 10 };
+  var bytes = traffic.encode([
+    { lat: 51.29, lon: 6.77, flight: 'EWG1', alt_baro: 3000, track: 50 },
+    { lat: 51.289, lon: 6.766, flight: 'DLH2', alt_baro: 'ground' },
+    { lat: 51.289, lon: 6.767, r: 'FOLLOWME', alt_baro: 100, category: 'C2' },
+    { lat: 51.288, lon: 6.768, hex: '3c0001', alt_baro: 'ground', category: 'C1' }
+  ], map);
+  assert.strictEqual(bytes[0], 1);
+  assert.strictEqual(String.fromCharCode.apply(null, bytes.slice(8, 12)), 'EWG1');
+});
+
+test('feed errors fit the scope', function() {
+  var traffic = require(path.join(__dirname, '../src/pkjs/traffic.js'));
+  assert.strictEqual(traffic.errorText(['FI NET', 'LOL NET']), 'ADSB NET');
+  assert.strictEqual(traffic.errorText(['FI WAIT', 'LOL WAIT']), 'ADSB WAIT');
+  assert.strictEqual(traffic.errorText(['FI 429', 'LOL TO']), 'FI 429 LOL TO');
 });
 
 var failed = 0;

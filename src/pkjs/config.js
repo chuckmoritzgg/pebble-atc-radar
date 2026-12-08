@@ -43,7 +43,7 @@ module.exports = [
         defaultValue: '1',
         options: [
           { label: 'Always (uses more battery)', value: '0' },
-          { label: 'For 15 seconds after a wrist flick', value: '1' },
+          { label: 'For 2 minutes after a wrist flick, while traffic is live', value: '1' },
           { label: 'Never', value: '2' }
         ]
       }

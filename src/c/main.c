@@ -19,7 +19,7 @@ AppState g_state;
 static Window   *s_window;
 static Layer    *s_bg_layer, *s_rwy_layer, *s_scope_layer, *s_blip_layer, *s_sweep_layer, *s_hud_layer;
 static TimeUnits s_tick_unit = 0;
-static bool      s_tap_subscribed = false;
+static AppTimer *s_live_timer = NULL;
 
 static void tick_handler(struct tm *t, TimeUnits changed);
 
@@ -31,10 +31,36 @@ static void request_traffic(void) {
   app_message_outbox_send();
 }
 
+// ── Live traffic window ─────────────────────────────────────────────────────
+// Traffic is fetched only after a wrist flick: once right away, then every
+// LIVE_REFRESH_MS until LIVE_WINDOW_SECONDS after the last flick. Without a
+// flick the phone asks no feed (one lookup when the watchface opens).
+static void live_timer_cb(void *data) {
+  s_live_timer = NULL;
+  if (time(NULL) >= g_state.live_until) return;
+  request_traffic();
+  s_live_timer = app_timer_register(LIVE_REFRESH_MS, live_timer_cb, NULL);
+}
+
+static void start_live_window(void) {
+  g_state.live_until = time(NULL) + LIVE_WINDOW_SECONDS;
+  if (s_live_timer) return;     // already live: the flick only extends it
+  request_traffic();
+  s_live_timer = app_timer_register(LIVE_REFRESH_MS, live_timer_cb, NULL);
+}
+
+// Quiet Time has no event; it is checked on every tick.
+static void update_quiet(void) {
+  bool q = quiet_time_is_active();
+  if (q == g_state.quiet) return;
+  g_state.quiet = q;
+  if (s_hud_layer) layer_mark_dirty(s_hud_layer);
+}
+
 bool state_sweep_visible(void) {
   switch (g_state.sweep_mode) {
     case SWEEP_ALWAYS:   return true;
-    case SWEEP_ON_FLICK: return time(NULL) < g_state.sweep_until;
+    case SWEEP_ON_FLICK: return time(NULL) < g_state.live_until;
     default:             return false;
   }
 }
@@ -58,9 +84,7 @@ static void update_tick_subscription(void) {
 
 static void tick_handler(struct tm *t, TimeUnits changed) {
   g_state.now = *t;
-  // Fresh traffic every 20 s while the sweep is showing, else every minute
-  if (s_tick_unit == SECOND_UNIT) { if (t->tm_sec % 20 == 0) request_traffic(); }
-  else if (changed & MINUTE_UNIT) request_traffic();
+  update_quiet();
   if (s_tick_unit == SECOND_UNIT && !state_sweep_visible()) {
     // Flick sweep ran out: drop back to minute ticks.
     update_tick_subscription();
@@ -70,21 +94,17 @@ static void tick_handler(struct tm *t, TimeUnits changed) {
   else                       layer_mark_dirty(s_sweep_layer);
 }
 
+// A wrist flick starts (or extends) the live traffic window; in flick mode
+// the sweep runs for as long as the window lasts.
 static void tap_handler(AccelAxisType axis, int32_t direction) {
+  start_live_window();
   if (g_state.sweep_mode != SWEEP_ON_FLICK) return;
-  bool was_visible = state_sweep_visible();
-  g_state.sweep_until = time(NULL) + SWEEP_FLICK_SECONDS;
-  if (!was_visible) request_traffic();
   update_tick_subscription();
   layer_mark_dirty(s_sweep_layer);
 }
 
 // Apply settings that change which services run.
 static void apply_settings(void) {
-  bool want_tap = (g_state.sweep_mode == SWEEP_ON_FLICK);
-  if (want_tap && !s_tap_subscribed)      accel_tap_service_subscribe(tap_handler);
-  else if (!want_tap && s_tap_subscribed) accel_tap_service_unsubscribe();
-  s_tap_subscribed = want_tap;
   update_tick_subscription();
 }
 
@@ -201,6 +221,8 @@ static void init(void) {
   window_stack_push(s_window, true);
 
   apply_settings();
+  accel_tap_service_subscribe(tap_handler);
+  update_quiet();
 
   battery_state_service_subscribe(battery_handler);
   connection_service_subscribe((ConnectionHandlers){
@@ -223,7 +245,8 @@ static void init(void) {
 
 static void deinit(void) {
   tick_timer_service_unsubscribe();
-  if (s_tap_subscribed) accel_tap_service_unsubscribe();
+  accel_tap_service_unsubscribe();
+  if (s_live_timer) app_timer_cancel(s_live_timer);
   battery_state_service_unsubscribe();
   connection_service_unsubscribe();
 #if defined(PBL_HEALTH)
