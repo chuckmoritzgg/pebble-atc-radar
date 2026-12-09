@@ -19,6 +19,6 @@ void draw_battery_icon(GContext *ctx, GRect r, int pct, bool charging);
 void draw_steps_icon(GContext *ctx, int x, int y, GColor col);
 // Text on a tight white box, so it reads over the scope behind it.
 void draw_text_boxed(GContext *ctx, const char *s, GFont font, GRect r, GTextAlignment align, GColor col);
-// Text on a rounded pill of colour bg, centred on cx, top at y.
-void draw_pill(GContext *ctx, const char *s, GFont font, int cx, int y, GColor fg, GColor bg);
+// Text on a rounded pill of colour bg, h px tall, centred on cx, top at y.
+void draw_pill(GContext *ctx, const char *s, GFont font, int cx, int y, int h, GColor fg, GColor bg);
 void draw_bt_icon(GContext *ctx, int x, int y, GColor col);

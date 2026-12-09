@@ -17,6 +17,7 @@
 #include "map.h"
 #include "draw.h"
 #include "layout.h"
+#include "state.h"
 
 #define PERSIST_KEY_MAP_ICAO        30
 #define PERSIST_KEY_MAP_RANGE       31
@@ -33,7 +34,7 @@
 #define RIVER_BLOB_MAX   1024
 #define RIVER_CHUNKS     4
 
-#define DEFAULT_RANGE_NM 2
+#define DEFAULT_RANGE_NM 5
 #define MAX_RANGE_NM     40
 
 static char    s_icao[8] = "----";
@@ -184,7 +185,7 @@ static bool clip_to_scope(GPoint *a, GPoint *b) {
 
 void map_draw_rivers(GContext *ctx) {
   if (s_river_len < 1) return;
-  graphics_context_set_stroke_color(ctx, GColorPictonBlue);
+  graphics_context_set_stroke_color(ctx, THEME(GColorPictonBlue, GColorCobaltBlue));
   graphics_context_set_stroke_width(ctx, 5);
   int lines = s_river[0];
   int off   = 1;
@@ -213,12 +214,12 @@ static bool inside_radar(GPoint p) {
 // solid, total: lengths in px of the solid part and of the whole line.
 static void draw_extension(GContext *ctx, GPoint thr, int ux, int uy, int solid, int total) {
   GPoint end = GPoint(thr.x + ux * solid / 1024, thr.y + uy * solid / 1024);
-  draw_line_alpha(ctx, thr, end, GColorDarkGray, ALPHA_100);
+  draw_line_alpha(ctx, thr, end, TH_DIM, ALPHA_100);
   for (int s = solid + 3; s + 4 < total; s += 8) {
     GPoint a = GPoint(thr.x + ux * s / 1024,       thr.y + uy * s / 1024);
     GPoint b = GPoint(thr.x + ux * (s + 4) / 1024, thr.y + uy * (s + 4) / 1024);
     if (!inside_radar(b)) break;
-    draw_line_alpha(ctx, a, b, GColorDarkGray, ALPHA_100);
+    draw_line_alpha(ctx, a, b, TH_DIM, ALPHA_100);
   }
 }
 
@@ -253,7 +254,7 @@ static void draw_designator(GContext *ctx, const uint8_t *src, GPoint thr, int u
     if (clear) break;
   }
   if (s_label_n < MAX_LABELS) s_labels[s_label_n++] = box;
-  graphics_context_set_text_color(ctx, GColorDarkGray);
+  graphics_context_set_text_color(ctx, TH_DIM);
   graphics_draw_text(ctx, id, fonts_get_system_font(FONT_KEY_GOTHIC_09),
                      GRect(box.origin.x - 3, box.origin.y - 2, 28, 12),
                      GTextOverflowModeFill, GTextAlignmentCenter, NULL);
@@ -287,7 +288,7 @@ static void draw_neighbors(GContext *ctx) {
     }
     float k = px_per_m();
     if (longest_m > 0 && longest_m * k < MIN_NEIGHBOR_PX) k = (float)MIN_NEIGHBOR_PX / longest_m;
-    graphics_context_set_stroke_color(ctx, GColorDarkGray);
+    graphics_context_set_stroke_color(ctx, TH_DIM);
     graphics_context_set_stroke_width(ctx, 3);
     for (int r = 0; r < nr; r++) {
       const uint8_t *q = rw + r * 8;
@@ -297,13 +298,13 @@ static void draw_neighbors(GContext *ctx) {
     }
     graphics_context_set_stroke_width(ctx, 1);
     if (nr == 0) {
-      graphics_context_set_fill_color(ctx, GColorDarkGray);
+      graphics_context_set_fill_color(ctx, TH_DIM);
       graphics_fill_circle(ctx, c, 3);
     }
     char icao[5];
     memcpy(icao, rec + 4, 4);
     icao[4] = '\0';
-    graphics_context_set_text_color(ctx, GColorDarkGray);
+    graphics_context_set_text_color(ctx, TH_DIM);
     graphics_draw_text(ctx, icao, fonts_get_system_font(FONT_KEY_GOTHIC_14),
                        GRect(c.x - 20, c.y + 3, 40, 16), GTextOverflowModeFill, GTextAlignmentCenter, NULL);
   }
@@ -361,7 +362,7 @@ void map_draw_runways(GContext *ctx) {
     if (hw > 4) hw = 4;
 
     // Runway: a solid dark grey strip with a dashed white centre line.
-    graphics_context_set_stroke_color(ctx, GColorDarkGray);
+    graphics_context_set_stroke_color(ctx, TH_DIM);
     graphics_context_set_stroke_width(ctx, 2 * hw + 1);
     graphics_draw_line(ctx, p1, p2);
     graphics_context_set_stroke_width(ctx, 1);
@@ -369,7 +370,7 @@ void map_draw_runways(GContext *ctx) {
       draw_line_alpha(ctx,
         GPoint(p1.x + ux * s / 1024,       p1.y + uy * s / 1024),
         GPoint(p1.x + ux * (s + 4) / 1024, p1.y + uy * (s + 4) / 1024),
-        GColorWhite, ALPHA_100);
+        TH_BG, ALPHA_100);
     }
 
     // Extended centre lines: 0.5 NM solid then dashed out to 10 NM (cut

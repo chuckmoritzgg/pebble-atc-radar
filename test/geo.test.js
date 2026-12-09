@@ -281,6 +281,13 @@ test('feed errors fit the scope', function() {
   assert.strictEqual(traffic.errorText(['FI 429', 'LOL TO']), 'FI 429 LOL TO');
 });
 
+test('radar range defaults to 5 NM until saved', function() {
+  var settings = require(path.join(__dirname, '../src/pkjs/settings.js'));
+  assert.strictEqual(settings.rangeSetting(undefined), 5);
+  assert.strictEqual(settings.rangeSetting('0'), 0);    // Auto
+  assert.strictEqual(settings.rangeSetting('20'), 20);
+});
+
 var failed = 0;
 tests.forEach(function(t) {
   try { t[1](); console.log('ok   ' + t[0]); }

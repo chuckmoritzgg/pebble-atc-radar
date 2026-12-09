@@ -15,19 +15,21 @@ Platforms: **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).
 - **Runways** with centre lines, extended centre lines out to 10 NM and designators
   (e.g. 05R / 23L) in small grey type placed so they never overlap, to scale;
   when zoomed out the airport keeps a minimum size.
-- **Range rings**. The range fits the runways automatically, or is set to
-  5, 10, 20 or 40 NM in the settings.
+- **Range rings**. 5 NM by default; set it to Auto (fits the runways), 10, 20
+  or 40 NM in the settings.
 - **Rivers** near the airport, a smooth rough outline in blue, clipped to the scope.
 - **Neighbouring airports** inside the scope, in grey with their ICAO code.
-- **Hour and minute hands** as radar blips labelled DLH + hour and KLM + minute.
+- **Hour and minute hands** as radar blips labelled DLH + hour and KLM + minute
+  (can be hidden in the settings).
 - **Real aircraft** from live ADS-B data, each with a track vector,
-  callsign and flight level. A wrist flick makes the traffic live for two
-  minutes, refreshed every 10 seconds; without a flick nothing is fetched
+  callsign in large type. A wrist flick makes the traffic live for one
+  minute, refreshed every 10 seconds; without a flick nothing is fetched
   (apart from one lookup when the watchface opens), and old targets fade
   from the scope after a few minutes. Traffic on the ground (taxiing or
   parked aircraft and airport vehicles) is left off. The sweep runs always,
   never, or while the traffic is live after a wrist flick (the default, to save
   battery).
+- **Dark mode** (settings): a black scope with light text and lines.
 - **Quiet Time**: an orange `STBY` pill (a transponder on standby) shows
   below the scope while the watch is silenced.
 - Local time and date, UTC, battery, Bluetooth, steps (green once the daily
@@ -62,7 +64,8 @@ Rivers from Natural Earth (public domain). Traffic data from adsb.fi and adsb.lo
 ## Settings
 
 Open the watchface's settings in the Pebble app to choose large or medium
-airports, the radar range, the sweep mode and your daily step goal. (Watchfaces do not get
+airports, the radar range, dark mode, hiding the hands, the sweep mode and
+your daily step goal. (Watchfaces do not get
 button presses, so there is no on-watch menu.)
 
 ## Code layout
