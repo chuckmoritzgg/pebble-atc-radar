@@ -106,6 +106,7 @@ static void tap_handler(AccelAxisType axis, int32_t direction) {
 // Apply settings that change which services run.
 static void apply_settings(void) {
   update_tick_subscription();
+  if (s_window) window_set_background_color(s_window, TH_BG);
 }
 
 static void battery_handler(BatteryChargeState state) {
@@ -154,13 +155,14 @@ static void inbox_dropped_handler(AppMessageResult reason, void *ctx) {
 
 // ── Layer update procs ──────────────────────────────────────────────────────
 static void bg_layer_draw(Layer *layer, GContext *ctx) {
-  graphics_context_set_fill_color(ctx, GColorWhite);
+  graphics_context_set_fill_color(ctx, TH_BG);
   graphics_fill_rect(ctx, layer_get_bounds(layer), 0, GCornerNone);
   map_draw_rivers(ctx);
 }
 static void rwy_layer_draw(Layer *layer, GContext *ctx)   { map_draw_runways(ctx); }
 static void scope_layer_draw(Layer *layer, GContext *ctx) { radar_draw_scope(ctx); }
 static void blip_layer_draw(Layer *layer, GContext *ctx) {
+  if (g_state.hide_hands) return;
   radar_draw_hands(ctx);
   radar_draw_hand_labels(ctx);
 }
@@ -180,7 +182,7 @@ static Layer *add_layer(Layer *root, GRect b, LayerUpdateProc proc) {
 static void window_load(Window *win) {
   Layer *root = window_get_root_layer(win);
   GRect  b    = layer_get_bounds(root);
-  window_set_background_color(win, GColorWhite);
+  window_set_background_color(win, TH_BG);
 
   s_bg_layer    = add_layer(root, b, bg_layer_draw);
   s_rwy_layer   = add_layer(root, b, rwy_layer_draw);

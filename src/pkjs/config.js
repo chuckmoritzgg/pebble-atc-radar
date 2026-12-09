@@ -21,7 +21,7 @@ module.exports = [
         messageKey: 'RADAR_RANGE',
         label: 'Radar range',
         description: 'Auto fits the runways. A wider range shows more traffic.',
-        defaultValue: '0',
+        defaultValue: '5',
         options: [
           { label: 'Auto', value: '0' },
           { label: '5 NM', value: '5' },
@@ -29,6 +29,26 @@ module.exports = [
           { label: '20 NM', value: '20' },
           { label: '40 NM', value: '40' }
         ]
+      }
+    ]
+  },
+  {
+    type: 'section',
+    items: [
+      { type: 'heading', defaultValue: 'Display' },
+      {
+        type: 'toggle',
+        messageKey: 'DARK_MODE',
+        label: 'Dark mode',
+        description: 'A black scope with light text and lines.',
+        defaultValue: false
+      },
+      {
+        type: 'toggle',
+        messageKey: 'HIDE_HANDS',
+        label: 'Hide the hour and minute hands',
+        description: 'The big digital clock still shows the time.',
+        defaultValue: false
       }
     ]
   },
@@ -43,7 +63,7 @@ module.exports = [
         defaultValue: '1',
         options: [
           { label: 'Always (uses more battery)', value: '0' },
-          { label: 'For 2 minutes after a wrist flick, while traffic is live', value: '1' },
+          { label: 'For 1 minute after a wrist flick, while traffic is live', value: '1' },
           { label: 'Never', value: '2' }
         ]
       }

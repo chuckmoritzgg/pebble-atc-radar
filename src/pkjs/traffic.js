@@ -1,7 +1,7 @@
 // traffic.js — real aircraft around the airport for the radar sweep, from
 // community ADS-B feeds (adsb.fi, adsb.lol; free, no key).
 //
-// The watch asks (REQUEST_TRAFFIC) every 10 s for two minutes after a wrist
+// The watch asks (REQUEST_TRAFFIC) every 10 s for one minute after a wrist
 // flick, and once when the watchface opens; the phone answers with up to
 // MAX_TARGETS airborne aircraft inside the scope.
 //
@@ -66,7 +66,7 @@ function fetchFeed(i, lat, lon, radiusNm, callback, errors) {
     fails[feed.name] = (fails[feed.name] || 0) + 1;
     // A single NET or TO is usually the phone's own connection, so a feed is
     // only paused after three failures in a row: 30 s, 1, 2 ... up to 30 min.
-    // Otherwise one blip would lock both feeds out of a 2-minute live window.
+    // Otherwise one blip would lock both feeds out of a 1-minute live window.
     var n = fails[feed.name];
     if (reason !== '429' && n >= 3) pause(feed, Math.min(1800, 30 * Math.pow(2, n - 3)));
     errors.push(feed.name + ' ' + reason);

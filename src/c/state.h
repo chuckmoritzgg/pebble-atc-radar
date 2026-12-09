@@ -10,7 +10,7 @@ typedef enum {
 
 #define DEFAULT_TARGET_TTL  7
 #define DEFAULT_STEPS_GOAL  10000
-#define LIVE_WINDOW_SECONDS 120    // traffic stays live this long after a flick
+#define LIVE_WINDOW_SECONDS 60     // traffic stays live this long after a flick
 #define LIVE_REFRESH_MS     10000  // and is refreshed this often meanwhile
 
 typedef struct {
@@ -20,6 +20,8 @@ typedef struct {
   SweepMode sweep_mode;
   int       target_ttl;
   int       steps_goal;
+  bool      dark_mode;   // black scope, light ink
+  bool      hide_hands;  // no hour and minute blips
 
   // Live traffic: fetched every LIVE_REFRESH_MS until this time. In
   // SWEEP_ON_FLICK mode the sweep runs until then too.
@@ -43,3 +45,11 @@ typedef struct {
 extern AppState g_state;
 
 bool state_sweep_visible(void);
+
+// Pick a colour for the light or the dark theme.
+#define THEME(light, dark) (g_state.dark_mode ? (dark) : (light))
+#define TH_BG  THEME(GColorWhite, GColorBlack)
+#define TH_FG  THEME(GColorBlack, GColorWhite)
+#define TH_DIM THEME(GColorDarkGray, GColorLightGray)
+#define HAND_HR_COL  THEME(GColorDarkCandyAppleRed, GColorRed)
+#define HAND_MIN_COL THEME(GColorOxfordBlue, GColorPictonBlue)

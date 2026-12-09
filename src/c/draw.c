@@ -1,5 +1,6 @@
 // draw.c — dithered lines and fills (stand-ins for alpha), and status icons.
 #include "draw.h"
+#include "state.h"
 
 GPoint polar(int cx, int cy, int r, int cwdeg) {
   int32_t a = DEG_ANG(cwdeg);
@@ -79,7 +80,7 @@ void fill_rect_alpha(GContext *ctx, GRect r, GColor col, AlphaLevel alpha) {
 }
 
 void draw_battery_icon(GContext *ctx, GRect r, int pct, bool charging) {
-  graphics_context_set_stroke_color(ctx, GColorBlack);
+  graphics_context_set_stroke_color(ctx, TH_FG);
   graphics_context_set_stroke_width(ctx, 1);
   graphics_draw_rect(ctx, r);
   graphics_draw_line(ctx, GPoint(r.origin.x + r.size.w,     r.origin.y + 2),
@@ -98,7 +99,7 @@ void draw_battery_icon(GContext *ctx, GRect r, int pct, bool charging) {
       GPoint(r.origin.x + r.size.w / 2 + 1, r.origin.y + r.size.h / 2),
       GPoint(r.origin.x + r.size.w / 2 - 1, r.origin.y + r.size.h - 1)
     };
-    graphics_context_set_stroke_color(ctx, GColorBlack);
+    graphics_context_set_stroke_color(ctx, TH_FG);
     graphics_draw_line(ctx, bolt[0], bolt[1]);
     graphics_draw_line(ctx, bolt[1], bolt[2]);
     graphics_draw_line(ctx, bolt[2], bolt[3]);
@@ -139,18 +140,19 @@ void draw_text_boxed(GContext *ctx, const char *s, GFont font, GRect r, GTextAli
   else if (align == GTextAlignmentRight) x += r.size.w - sz.w;
   // System fonts leave a few empty pixels above the glyphs; skip them.
   int top = sz.h > 30 ? 6 : 3;
-  graphics_context_set_fill_color(ctx, GColorWhite);
+  graphics_context_set_fill_color(ctx, TH_BG);
   graphics_fill_rect(ctx, GRect(x - 2, r.origin.y + top, sz.w + 4, sz.h - top + 1), 2, GCornersAll);
   graphics_context_set_text_color(ctx, col);
   graphics_draw_text(ctx, s, font, r, GTextOverflowModeFill, align, NULL);
 }
 
-void draw_pill(GContext *ctx, const char *s, GFont font, int cx, int y, GColor fg, GColor bg) {
-  GRect big = GRect(cx - 50, y - 3, 100, 18);
+void draw_pill(GContext *ctx, const char *s, GFont font, int cx, int y, int h, GColor fg, GColor bg) {
+  // System fonts sit a few px low in their box: lift the text to centre it.
+  GRect big = GRect(cx - 60, y - h / 4 - 1, 120, h + 6);
   GSize sz = graphics_text_layout_get_content_size(s, font, big, GTextOverflowModeFill, GTextAlignmentCenter);
-  int w = sz.w + 10;
+  int w = sz.w + 2 * h / 3;
   graphics_context_set_fill_color(ctx, bg);
-  graphics_fill_rect(ctx, GRect(cx - w / 2, y, w, 15), 7, GCornersAll);
+  graphics_fill_rect(ctx, GRect(cx - w / 2, y, w, h), h / 2, GCornersAll);
   graphics_context_set_text_color(ctx, fg);
   graphics_draw_text(ctx, s, font, big, GTextOverflowModeFill, GTextAlignmentCenter, NULL);
 }

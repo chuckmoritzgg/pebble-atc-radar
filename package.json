@@ -48,7 +48,9 @@
             "RADAR_RANGE",
             "REQUEST_TRAFFIC",
             "TRAFFIC",
-            "NEIGHBORS"
+            "NEIGHBORS",
+            "DARK_MODE",
+            "HIDE_HANDS"
         ],
         "resources": {
             "media": [

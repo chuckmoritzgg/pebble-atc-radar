@@ -63,22 +63,22 @@ static void draw_rings(GContext *ctx) {
   for (int nm = step; nm < range; nm += step) {
     int r = nm * RADAR_R_MAX / range;
     for (int d = 0; d < 360; d += 2) {
-      draw_line_alpha(ctx, polar(CX, CY, r, d), polar(CX, CY, r, d + 1), GColorDarkGray, ALPHA_100);
+      draw_line_alpha(ctx, polar(CX, CY, r, d), polar(CX, CY, r, d + 1), TH_DIM, ALPHA_100);
     }
   }
   for (int d = 0; d < 360; d += 5) {
     int tick_len = (d % 30 == 0) ? 6 : 3;
     draw_line_alpha(ctx, polar(CX, CY, RADAR_R_MAX - tick_len, d), polar(CX, CY, RADAR_R_MAX, d),
-                    GColorBlack, ALPHA_100);
+                    TH_FG, ALPHA_100);
   }
-  graphics_context_set_stroke_color(ctx, GColorBlack);
+  graphics_context_set_stroke_color(ctx, TH_FG);
   graphics_context_set_stroke_width(ctx, 1);
   graphics_draw_circle(ctx, GPoint(CX, CY), RADAR_R_MAX);
 
   // Range label on the outer ring
   char lbl[8];
   snprintf(lbl, sizeof(lbl), "%dNM", range);
-  graphics_context_set_text_color(ctx, GColorDarkGray);
+  graphics_context_set_text_color(ctx, TH_DIM);
   GPoint p = polar(CX, CY, RADAR_R_MAX - 12, 135);
   graphics_draw_text(ctx, lbl, fonts_get_system_font(FONT_KEY_GOTHIC_14), GRect(p.x - 16, p.y - 9, 32, 16),
                      GTextOverflowModeFill, GTextAlignmentCenter, NULL);
@@ -103,28 +103,24 @@ static void draw_sweep(GContext *ctx, int sweep_deg) {
 static void draw_targets(GContext *ctx) {
   if (s_traffic_n == 0) return;
   if (time(NULL) - s_traffic_time > TRAFFIC_STALE_S) { s_traffic_n = 0; return; }
-  GFont f14 = fonts_get_system_font(FONT_KEY_GOTHIC_14);
+  GFont font = fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD);
   for (int i = 0; i < s_traffic_n; i++) {
     const Traffic *t = &s_traffic[i];
     GPoint p = map_to_screen(t->x10 * 10, t->y10 * 10);
     int dx = p.x - CX, dy = p.y - CY;
     if (dx * dx + dy * dy > RADAR_R_MAX * RADAR_R_MAX) continue;
-    // Target: a bold square with a track vector; quiet data block beside it
-    graphics_context_set_stroke_color(ctx, GColorIslamicGreen);
+    // Target: a bold square with a track vector; callsign beside it
+    graphics_context_set_stroke_color(ctx, THEME(GColorIslamicGreen, GColorGreen));
     graphics_context_set_stroke_width(ctx, 3);
     graphics_draw_line(ctx, p, polar(p.x, p.y, 14, t->track * 360 / 256));
     graphics_context_set_stroke_width(ctx, 1);
-    graphics_context_set_fill_color(ctx, GColorDarkGreen);
+    graphics_context_set_fill_color(ctx, THEME(GColorDarkGreen, GColorGreen));
     graphics_fill_rect(ctx, GRect(p.x - 4, p.y - 4, 9, 9), 0, GCornerNone);
-    graphics_context_set_fill_color(ctx, GColorWhite);
+    graphics_context_set_fill_color(ctx, TH_BG);
     graphics_fill_rect(ctx, GRect(p.x - 1, p.y - 1, 3, 3), 0, GCornerNone);
-    char lvl[8];
-    if (t->level > 0) snprintf(lvl, sizeof(lvl), "%03d", t->level % 1000);
-    else              snprintf(lvl, sizeof(lvl), "GND");
-    graphics_context_set_text_color(ctx, GColorDarkGray);
-    graphics_draw_text(ctx, t->call, f14, GRect(p.x + 6, p.y - 15, 50, 16),
-                       GTextOverflowModeFill, GTextAlignmentLeft, NULL);
-    graphics_draw_text(ctx, lvl, f14, GRect(p.x + 6, p.y - 3, 50, 16),
+    // Callsign beside the target
+    graphics_context_set_text_color(ctx, TH_DIM);
+    graphics_draw_text(ctx, t->call, font, GRect(p.x + 7, p.y - 13, 72, 22),
                        GTextOverflowModeFill, GTextAlignmentLeft, NULL);
   }
 }
@@ -145,11 +141,11 @@ static void draw_blip(GContext *ctx, GPoint p, GPoint vec, GColor col) {
   graphics_context_set_stroke_width(ctx, 3);
   graphics_draw_line(ctx, p, vec);
   graphics_context_set_stroke_width(ctx, 1);
-  graphics_context_set_fill_color(ctx, GColorWhite);
+  graphics_context_set_fill_color(ctx, TH_BG);
   graphics_fill_rect(ctx, GRect(p.x - BLIP_HALF - 1, p.y - BLIP_HALF - 1, 2 * BLIP_HALF + 3, 2 * BLIP_HALF + 3), 0, GCornerNone);
   graphics_context_set_fill_color(ctx, col);
   graphics_fill_rect(ctx, GRect(p.x - BLIP_HALF, p.y - BLIP_HALF, 2 * BLIP_HALF + 1, 2 * BLIP_HALF + 1), 0, GCornerNone);
-  graphics_context_set_fill_color(ctx, GColorWhite);
+  graphics_context_set_fill_color(ctx, TH_BG);
   graphics_fill_rect(ctx, GRect(p.x - 1, p.y - 1, 3, 3), 0, GCornerNone);
 }
 
@@ -165,14 +161,14 @@ void radar_draw_hands(GContext *ctx) {
   GPoint hr_vec  = polar(hr_pt.x,  hr_pt.y,  15, hr_ang);
   GPoint min_vec = polar(min_pt.x, min_pt.y, 15, min_ang);
 
-  draw_dashed_bold_line(ctx, GPoint(CX, CY), hr_pt,  GColorDarkCandyAppleRed, 3, 9, 2);
-  draw_dashed_bold_line(ctx, GPoint(CX, CY), min_pt, GColorOxfordBlue,        3, 9, 2);
-  draw_blip(ctx, hr_pt,  hr_vec,  GColorDarkCandyAppleRed);
-  draw_blip(ctx, min_pt, min_vec, GColorOxfordBlue);
+  draw_dashed_bold_line(ctx, GPoint(CX, CY), hr_pt,  HAND_HR_COL, 3, 9, 2);
+  draw_dashed_bold_line(ctx, GPoint(CX, CY), min_pt, HAND_MIN_COL,        3, 9, 2);
+  draw_blip(ctx, hr_pt,  hr_vec,  HAND_HR_COL);
+  draw_blip(ctx, min_pt, min_vec, HAND_MIN_COL);
 
   graphics_context_set_fill_color(ctx, GColorJaegerGreen);
   graphics_fill_circle(ctx, GPoint(CX, CY), 4);
-  graphics_context_set_fill_color(ctx, GColorWhite);
+  graphics_context_set_fill_color(ctx, TH_BG);
   graphics_fill_circle(ctx, GPoint(CX, CY), 2);
 }
 
@@ -225,7 +221,7 @@ void radar_draw_hand_labels(GContext *ctx) {
   GPoint htxt = label_spot(hr_pt, hr_ang, min_ang);
   GPoint mtxt = label_spot(min_pt, min_ang, hr_ang);
   draw_text_boxed(ctx, hcall, f14, on_screen(GRect(htxt.x - LABEL_HW, htxt.y - 9, 2 * LABEL_HW, 16)),
-                  GTextAlignmentCenter, GColorDarkCandyAppleRed);
+                  GTextAlignmentCenter, HAND_HR_COL);
   draw_text_boxed(ctx, mcall, f14, on_screen(GRect(mtxt.x - LABEL_HW, mtxt.y - 9, 2 * LABEL_HW, 16)),
-                  GTextAlignmentCenter, GColorOxfordBlue);
+                  GTextAlignmentCenter, HAND_MIN_COL);
 }
