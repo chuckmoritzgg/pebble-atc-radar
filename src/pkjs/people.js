@@ -70,7 +70,7 @@ function distanceText(meters, unit) {
 
 // "Example Str. 12, 40212 Duesseldorf, Germany" -> ["Example Str. 12", "Duesseldorf"]
 function addressParts(address) {
-  return address.split(',').map(function(s) { return s.trim(); }).filter(Boolean).slice(0, 2)
+  return address.split(/[,\n]/).map(function(s) { return s.trim(); }).filter(Boolean).slice(0, 2)
     .map(function(s, i) { return i === 0 ? s : s.replace(/^(?:[A-Z]{1,2}-)?\d{4,5}\s+(?=\D)/, ''); });
 }
 
@@ -83,7 +83,9 @@ function whereText(person, here, unit) {
 // The corner: their saved place, else the street or the distance.
 function valueText(person, here, unit, showDistance) {
   if (person.place) return person.place;
-  return (!showDistance && addressParts(person.address || '')[0]) || distance(person, here, unit);
+  var street = (addressParts(person.address || '')[0] || '')
+    .replace(/stra(?:ß|ss)e(?=\s|$)/, 'str.').replace(/Stra(?:ß|ss)e(?=\s|$)/, 'Str.');
+  return (!showDistance && street) || distance(person, here, unit);
 }
 
 function distance(person, here, unit) {

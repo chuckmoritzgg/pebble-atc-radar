@@ -118,6 +118,8 @@ test('address: named place first, then street and town', function() {
   assert.strictEqual(people.whereText(p, null, 'km'), 'Example Str. 12, Düsseldorf');
   assert.strictEqual(people.valueText(p, null, 'km', false), 'Example Str. 12');
   assert.strictEqual(people.valueText(p, { lat: 51.2, lon: 6.8 }, 'km', true), '7.0km');
+  assert.strictEqual(people.valueText({ address: 'Friedrich-Ebert-Straße 124\n40210 Düsseldorf' }, null, 'km'), 'Friedrich-Ebert-Str. 124');
+  assert.strictEqual(people.whereText({ address: 'Hauptstrasse 1\n40210 Köln' }, null, 'km'), 'Hauptstrasse 1, Köln');
   p.place = 'Home';
   assert.strictEqual(people.whereText(p, null, 'km'), 'Home');
   assert.strictEqual(people.whereText({ place: '', address: '1 Washington Sq, San Jose, CA 95192' }, null, 'km'),

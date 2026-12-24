@@ -139,23 +139,24 @@ bool slots_update_from_dict(DictionaryIterator *iter) {
 
 // ── Drawing ─────────────────────────────────────────────────────────────────
 static int text_width(const char *s, GFont font) {
-  return graphics_text_layout_get_content_size(s, font, GRect(0, 0, 400, 30),
+  return graphics_text_layout_get_content_size(s, font, GRect(0, 0, 1000, 30),
                                                GTextOverflowModeFill, GTextAlignmentLeft).w;
 }
 
 // One line of text in the slot: in the big font if it fits, else the small
-// one, else cut short.
+// one, else cut short with an ellipsis.
 static void draw_line_fit(GContext *ctx, const SlotPlace *p, const char *text, bool big, int y, GColor col) {
-  char s[VALUE_SIZE];
-  strncpy(s, text, sizeof(s) - 1);
-  s[sizeof(s) - 1] = '\0';
+  char s[VALUE_SIZE + 4];
+  strncpy(s, text, VALUE_SIZE - 1);
+  s[VALUE_SIZE - 1] = '\0';
   GFont small = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
   GFont font  = big ? fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD) : small;
   if (big && text_width(s, font) > p->w) { font = small; y += 3; }
   size_t n = strlen(s);
   while (n > 1 && text_width(s, font) > p->w) {
     do { n--; } while (n > 1 && ((uint8_t)s[n] & 0xC0) == 0x80);   // whole UTF-8 characters
-    s[n] = '\0';
+    while (n > 1 && (s[n - 1] == ' ' || s[n - 1] == ',' || s[n - 1] == '-')) n--;
+    strcpy(s + n, "\u2026");
   }
   // Two px of slack, so rounding never wraps the line.
   int slack = p->align == GTextAlignmentLeft ? 0 : (p->align == GTextAlignmentRight ? 2 : 1);
@@ -243,11 +244,52 @@ static void draw_wx(GContext *ctx, const SlotPlace *p) {
   draw_line_fit(ctx, p, g_state.conditions, true, p->value_y, TH_FG);
 }
 
-static void draw_text_slot(GContext *ctx, const SlotPlace *p, const SlotText *t, SlotKind kind) {
+static SlotPlace place_of(int i) {
+  SlotPlace p = PLACES[i];
+  if (!g_state.compact) return p;
+#if defined(PBL_ROUND)
+  if (i >= 4 && i <= 6) p = COMPACT_PLACES[i - 4];
+#else
+  // Everything moves up to make room for the address lines
+  if (p.label_y > 180)      { p.label_y -= 27; p.value_y -= 27; }
+  else if (p.label_y > 140) { p.label_y = 128; p.value_y = 141; }
+  else if (p.label_y > 100) { p.label_y = 97;  p.value_y = 110; }
+#endif
+  return p;
+}
+
+#define BOTTOM_CENTRE 6
+
+// A text too long for its place may reach further in over the radar, never out
+// over the edge of the screen. Not where another place could be in the way.
+#define WIDE_W 96
+static SlotPlace widened(int slot, const char *text) {
+  SlotPlace p = place_of(slot);
+  if (text_width(text, fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD)) <= p.w) return p;
+#if defined(PBL_ROUND)
+  if (slot > 3) return p;
+  bool left = slot < 2;
+  if (s_kind[left ? 7 : 8] != SLOT_OFF) return p;       // the inner place on that side
+  int dy = p.value_y + 18 - SCR_H / 2;
+  int half = isqrt32((SCR_W / 2) * (SCR_W / 2) - dy * dy) - 4;     // to the round edge
+  p.align = left ? GTextAlignmentLeft : GTextAlignmentRight;
+  p.x = left ? SCR_W / 2 - half : SCR_W / 2 + half - WIDE_W;
+#else
+  if (p.align == GTextAlignmentCenter) return p;
+  if ((slot == 2 || slot == 3) && s_kind[BOTTOM_CENTRE] != SLOT_OFF) return p;
+  if (p.align == GTextAlignmentRight) p.x -= WIDE_W - p.w;
+#endif
+  p.w = WIDE_W;
+  return p;
+}
+
+static void draw_text_slot(GContext *ctx, int slot, const SlotText *t, SlotKind kind) {
   // With names hidden, the person's colour tells them apart.
   bool person = kind != SLOT_PLUGIN;
   GColor label_col = person ? people_color(kind - SLOT_PERSON_1) : THEME(GColorDarkGreen, GColorGreen);
   bool old = person && t->time && people_is_old(t->time);
+  SlotPlace place = widened(slot, t->value);
+  const SlotPlace *p = &place;
   draw_line_fit(ctx, p, t->label, false, p->label_y, label_col);
   draw_line_fit(ctx, p, t->value[0] ? t->value : "--", true, p->value_y, old ? TH_DIM : (t->label[0] ? TH_FG : label_col));
 }
@@ -287,22 +329,6 @@ static void draw_address_lines(GContext *ctx) {
   }
 }
 
-static SlotPlace place_of(int i) {
-  SlotPlace p = PLACES[i];
-  if (!g_state.compact) return p;
-#if defined(PBL_ROUND)
-  if (i >= 4 && i <= 6) p = COMPACT_PLACES[i - 4];
-#else
-  // Everything moves up to make room for the address lines
-  if (p.label_y > 180)      { p.label_y -= 27; p.value_y -= 27; }
-  else if (p.label_y > 140) { p.label_y = 128; p.value_y = 141; }
-  else if (p.label_y > 100) { p.label_y = 97;  p.value_y = 110; }
-#endif
-  return p;
-}
-
-#define BOTTOM_CENTRE 6
-
 int slots_bottom_centre_top(void) {
   return s_kind[BOTTOM_CENTRE] == SLOT_OFF ? SCR_H + 40 : place_of(BOTTOM_CENTRE).label_y;
 }
@@ -319,7 +345,7 @@ void slots_draw(GContext *ctx) {
       case SLOT_UTC:   draw_utc(ctx, p);   break;
       case SLOT_WX:    draw_wx(ctx, p);    break;
       case SLOT_ALARM: draw_alarm(ctx, p); break;
-      default:         draw_text_slot(ctx, p, &s_text[i], (SlotKind)s_kind[i]); break;
+      default:         draw_text_slot(ctx, i, &s_text[i], (SlotKind)s_kind[i]); break;
     }
   }
 
