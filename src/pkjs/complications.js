@@ -5,8 +5,8 @@
 //   p1, p2                      a person from the Location Sharing plugin
 //   pref:N                      the Nth complication chosen in the Pebble app
 //   x:category/item/property    any other plugin's reading
-// The watch gets a label and a value for the last three kinds, and PEOPLE for
-// the scope.
+// The watch gets a label and a value for the last three kinds, PEOPLE for the
+// scope, and the two address lines at the bottom as slots 4 and 5.
 var keys = require('message_keys');
 var airport = require('./airport');
 var messaging = require('./messaging');
@@ -15,7 +15,8 @@ var phoneLocation = require('./location');
 var settings = require('./settings');
 
 var PEOPLE_CACHE_KEY = 'atc-radar-people-v1';   // names for the settings page
-var MAX_LABEL_BYTES = 15, MAX_VALUE_BYTES = 23; // COMP_* sizes in src/c/slots.h
+var MAX_LABEL_BYTES = 15, MAX_VALUE_BYTES = 63; // COMP_* sizes in src/c/slots.h
+var LINE_SLOT = 4;
 var POSITION_MAX_AGE_MS = 5 * 60 * 1000;
 
 var subs = [];
@@ -163,6 +164,15 @@ function cachedPeople() {
   try { return JSON.parse(localStorage.getItem(PEOPLE_CACHE_KEY)) || []; } catch (e) { return []; }
 }
 
+// Empty lines give their room back to the scope.
+function sendLines(picked, s) {
+  [0, 1].forEach(function(i) {
+    var p = s.addressLines && picked[i];
+    if (p) sendSlot(LINE_SLOT + i, p.label, people.whereText(p, here, s.distanceUnit), people.roundTime(p.time));
+    else sendSlot(LINE_SLOT + i, '', '');
+  });
+}
+
 function renderPeople() {
   var s = settings.get();
   var picked = people.pick(sharing || [], s.people);
@@ -170,10 +180,11 @@ function renderPeople() {
     var i = ['p1', 'p2'].indexOf(choice);
     if (i === -1) return;
     var p = picked[i];
-    if (p) { sendSlot(slot, p.label, people.valueText(p, here, s.distanceUnit), people.roundTime(p.time)); return; }
+    if (p) { sendSlot(slot, p.label, people.valueText(p, here, s.distanceUnit, s.cornerDistance), people.roundTime(p.time)); return; }
     var known = cachedPeople().filter(function(c) { return c.id === s.people[i]; })[0];
     sendSlot(slot, known ? known.name.split(/\s+/)[0] : 'Person ' + (i + 1), sharingError || '--');
   });
+  if (sharing || !s.addressLines) sendLines(picked, s);
   // Until the plugin has answered, the watch keeps the positions it has.
   if (s.showPeople && !sharing) return;
   var dict = {};
@@ -187,11 +198,11 @@ function refreshPosition() {
   phoneLocation.getPosition(function(pos) { if (pos) setPosition(pos); }, POSITION_MAX_AGE_MS);
 }
 
-function subscribePeople(inSlot) {
+function subscribePeople(needsPosition) {
   subs.push(subscribe({
     category: 'people',
     item: 'location',
-    properties: ['name', 'nickname', 'place', 'latitude', 'longitude', 'updatedAt'],
+    properties: ['name', 'nickname', 'place', 'address', 'latitude', 'longitude', 'updatedAt'],
     onData: function(update) {
       sharing = ((update && update.instances) || []).map(people.parse);
       sharingError = '';
@@ -200,7 +211,7 @@ function subscribePeople(inSlot) {
           return { id: p.id, name: p.name };
         })));
       }
-      if (inSlot) refreshPosition();
+      if (needsPosition) refreshPosition();
       renderPeople();
     },
     onError: function(err) {
@@ -229,8 +240,8 @@ function start() {
     else personInSlot = true;
   });
   if (preferred.length) subscribePreferred(preferred);
-  if (hasPlugins() && (personInSlot || s.showPeople)) subscribePeople(personInSlot);
-  if (hasPlugins() && (sharing || !s.showPeople)) renderPeople();
+  if (hasPlugins() && (personInSlot || s.showPeople || s.addressLines)) subscribePeople(personInSlot || s.addressLines);
+  if (hasPlugins() && (sharing || !s.showPeople || !s.addressLines)) renderPeople();
 }
 
 function setPosition(pos) {

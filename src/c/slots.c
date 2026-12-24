@@ -6,9 +6,10 @@
 #include "state.h"
 
 #define PERSIST_KEY_SLOT_KINDS 50
-#define PERSIST_KEY_SLOT_TEXT  51    // 51..54
+#define PERSIST_KEY_SLOT_TEXT  51    // 51..56, the last two for the address lines
 #define LABEL_SIZE 16
-#define VALUE_SIZE 24
+#define VALUE_SIZE 64
+#define TEXT_COUNT (SLOT_COUNT + LINE_COUNT)
 
 typedef struct {
   char     label[LABEL_SIZE];
@@ -17,7 +18,7 @@ typedef struct {
 } SlotText;
 
 static uint8_t  s_kind[SLOT_COUNT] = { SLOT_STEPS, SLOT_HR, SLOT_UTC, SLOT_WX };
-static SlotText s_text[SLOT_COUNT];
+static SlotText s_text[TEXT_COUNT];
 
 // Where slot 1..4 sit. label_y is the small upper line, value_y the main one.
 typedef struct {
@@ -52,22 +53,28 @@ static SlotKind kind_from_text(const char *s) {
   return SLOT_PLUGIN;
 }
 
+static void update_compact(void) {
+  g_state.compact = s_text[SLOT_COUNT].label[0] || s_text[SLOT_COUNT + 1].label[0];
+}
+
 void slots_load(void) {
   uint8_t kinds[SLOT_COUNT];
   if (persist_read_data(PERSIST_KEY_SLOT_KINDS, kinds, sizeof(kinds)) == (int)sizeof(kinds)) {
     for (int i = 0; i < SLOT_COUNT; i++) if (kinds[i] <= SLOT_PERSON_2) s_kind[i] = kinds[i];
   }
-  for (int i = 0; i < SLOT_COUNT; i++) {
+  for (int i = 0; i < TEXT_COUNT; i++) {
     if (persist_read_data(PERSIST_KEY_SLOT_TEXT + i, &s_text[i], sizeof(SlotText)) != (int)sizeof(SlotText))
       memset(&s_text[i], 0, sizeof(SlotText));
     s_text[i].label[LABEL_SIZE - 1] = '\0';
     s_text[i].value[VALUE_SIZE - 1] = '\0';
   }
+  update_compact();
 }
 
 void slots_save(void) {
-  for (int i = 0; i < SLOT_COUNT; i++) {
-    if (s_kind[i] >= SLOT_PLUGIN) persist_write_data(PERSIST_KEY_SLOT_TEXT + i, &s_text[i], sizeof(SlotText));
+  for (int i = 0; i < TEXT_COUNT; i++) {
+    bool used = i < SLOT_COUNT ? s_kind[i] >= SLOT_PLUGIN : s_text[i].label[0] != '\0';
+    if (used) persist_write_data(PERSIST_KEY_SLOT_TEXT + i, &s_text[i], sizeof(SlotText));
     else if (persist_exists(PERSIST_KEY_SLOT_TEXT + i)) persist_delete(PERSIST_KEY_SLOT_TEXT + i);
   }
 }
@@ -94,11 +101,12 @@ bool slots_update_from_dict(DictionaryIterator *iter) {
   Tuple *t = dict_find(iter, MESSAGE_KEY_COMP_SLOT);
   if (t) {
     int slot = (int)t->value->int32;
-    if (slot >= 0 && slot < SLOT_COUNT) {
+    if (slot >= 0 && slot < TEXT_COUNT) {
       copy_text(s_text[slot].label, LABEL_SIZE, dict_find(iter, MESSAGE_KEY_COMP_LABEL));
       copy_text(s_text[slot].value, VALUE_SIZE, dict_find(iter, MESSAGE_KEY_COMP_VALUE));
       Tuple *when = dict_find(iter, MESSAGE_KEY_COMP_TIME);
       s_text[slot].time = when ? when->value->uint32 : 0;
+      update_compact();
       changed = true;
     }
   }
@@ -204,9 +212,46 @@ static void draw_text_slot(GContext *ctx, const SlotPlace *p, const SlotText *t,
   draw_line_fit(ctx, p, t->value[0] ? t->value : "--", true, p->value_y, old ? TH_DIM : TH_FG);
 }
 
+// The two people in full: name, then place or address. One person alone gets
+// the upper line, which is the wider one on the round watch.
+static void draw_address_lines(GContext *ctx) {
+#if defined(PBL_ROUND)
+  static const SlotPlace LINES[LINE_COUNT] = {
+    { 45, 170, 209, 209, GTextAlignmentLeft }, { 64, 132, 225, 225, GTextAlignmentLeft }
+  };
+#else
+  static const SlotPlace LINES[LINE_COUNT] = {
+    { 3, 194, 194, 194, GTextAlignmentLeft }, { 3, 194, 210, 210, GTextAlignmentLeft }
+  };
+#endif
+  GFont bold = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
+  int row = 0;
+  for (int i = 0; i < LINE_COUNT; i++) {
+    const SlotText *t = &s_text[SLOT_COUNT + i];
+    if (!t->label[0]) continue;
+    SlotPlace name = LINES[row++];
+    int full = name.w, nw = text_width(t->label, bold), vw = text_width(t->value, bold);
+    if (nw + 5 + vw > full && nw > full / 3) nw = full / 3;       // a long address goes first
+#if defined(PBL_ROUND)
+    if (nw + 5 + vw < full) name.x += (full - nw - 5 - vw) / 2;   // centred when it is short
+#endif
+    SlotPlace value = name;
+    name.w = nw;
+    value.x = name.x + nw + 5;
+    value.w = full - nw - 5;
+    draw_line_fit(ctx, &name, t->label, false, name.label_y, people_color(i));
+    draw_line_fit(ctx, &value, t->value, false, value.value_y, t->time && people_is_old(t->time) ? TH_DIM : TH_FG);
+  }
+}
+
 void slots_draw(GContext *ctx) {
+  if (g_state.compact) draw_address_lines(ctx);
   for (int i = 0; i < SLOT_COUNT; i++) {
-    const SlotPlace *p = &PLACES[i];
+    SlotPlace place = PLACES[i];
+    const SlotPlace *p = &place;
+#if !defined(PBL_ROUND)
+    if (g_state.compact && i >= 2) { place.label_y -= 27; place.value_y -= 27; }   // above the address lines
+#endif
     switch (s_kind[i]) {
       case SLOT_OFF:   break;
       case SLOT_STEPS: draw_steps(ctx, p); break;

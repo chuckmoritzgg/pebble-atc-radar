@@ -27,7 +27,7 @@ function number(props, name) {
   return n && typeof n.value === 'number' && isFinite(n.value) ? n.value : null;
 }
 
-// One plugin instance -> { id, name, label, place, lat, lon, time }
+// One plugin instance -> { id, name, label, place, address, lat, lon, time }
 function parse(instance) {
   var p = instance.properties || {};
   var name = text(p, 'name');
@@ -38,6 +38,7 @@ function parse(instance) {
     name: name || nickname || 'Unnamed',
     label: nickname || name.split(/\s+/)[0] || '?',
     place: text(p, 'place'),
+    address: text(p, 'address'),
     lat: number(p, 'latitude'),
     lon: number(p, 'longitude'),
     time: time && time.value > 0 ? Math.floor(time.value) : 0
@@ -67,9 +68,25 @@ function distanceText(meters, unit) {
   return (d < 9.95 ? d.toFixed(1) : String(Math.round(d))) + (UNIT_TEXT[unit] || 'km');
 }
 
-// Their saved place ("Home"), else how far they are from the phone.
-function valueText(person, here, unit) {
+// "Example Str. 12, 40212 Duesseldorf, Germany" -> ["Example Str. 12", "Duesseldorf"]
+function addressParts(address) {
+  return address.split(',').map(function(s) { return s.trim(); }).filter(Boolean).slice(0, 2)
+    .map(function(s, i) { return i === 0 ? s : s.replace(/^(?:[A-Z]{1,2}-)?\d{4,5}\s+(?=\D)/, ''); });
+}
+
+// The full line: their saved place ("Home"), else street and town, else how
+// far away they are.
+function whereText(person, here, unit) {
+  return person.place || addressParts(person.address || '').join(', ') || distance(person, here, unit);
+}
+
+// The corner: their saved place, else the street or the distance.
+function valueText(person, here, unit, showDistance) {
   if (person.place) return person.place;
+  return (!showDistance && addressParts(person.address || '')[0]) || distance(person, here, unit);
+}
+
+function distance(person, here, unit) {
   if (!here || person.lat === null || person.lon === null) return '--';
   return distanceText(geo.distanceM(here.lat, here.lon, person.lat, person.lon), unit);
 }
@@ -115,5 +132,5 @@ function encode(picked, airport) {
 
 module.exports = {
   AUTO: AUTO, OFF: OFF, parse: parse, pick: pick, distanceText: distanceText,
-  valueText: valueText, roundTime: roundTime, encode: encode, utf8: utf8
+  valueText: valueText, whereText: whereText, roundTime: roundTime, encode: encode, utf8: utf8
 };

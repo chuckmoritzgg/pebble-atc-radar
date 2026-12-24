@@ -101,7 +101,8 @@ test('two people in slots and on the scope, without repeats', function() {
     person('2', 'Ben Example', 51.3, 6.8, { place: 'Home' })
   ] };
   open('people')[0].onData(update);
-  assert.deepStrictEqual(slot(0), ['wife|7.0km']);
+  assert.deepStrictEqual(slot(0), ['wife|7.0km']);                  // no address
+  assert.deepStrictEqual([slot(4), slot(5)], [['wife|7.0km'], ['Ben|Home']]);
   assert.deepStrictEqual(slot(3), ['Ben|Home']);
   var n = messages.length;
   assert.strictEqual(messages[n - 1][KEYS.PEOPLE][0], 2);
@@ -112,21 +113,47 @@ test('two people in slots and on the scope, without repeats', function() {
   assert.deepStrictEqual(comp.cachedPeople()[0], { id: '1', name: 'Anna Example' });
 });
 
-test('hiding people clears the scope', function() {
+test('address: named place first, then street and town', function() {
+  var p = { place: '', address: 'Example Str. 12, 40212 Düsseldorf, Germany', lat: 51.2, lon: 6.9 };
+  assert.strictEqual(people.whereText(p, null, 'km'), 'Example Str. 12, Düsseldorf');
+  assert.strictEqual(people.valueText(p, null, 'km', false), 'Example Str. 12');
+  assert.strictEqual(people.valueText(p, { lat: 51.2, lon: 6.8 }, 'km', true), '7.0km');
+  p.place = 'Home';
+  assert.strictEqual(people.whereText(p, null, 'km'), 'Home');
+  assert.strictEqual(people.whereText({ place: '', address: '1 Washington Sq, San Jose, CA 95192' }, null, 'km'),
+                     '1 Washington Sq, San Jose');
+});
+
+test('radar off keeps the address lines, and the other way round', function() {
+  var update = { instances: [person('1', 'Anna', 51.2, 6.9, { address: 'Example Str. 1, 40212 Düsseldorf' })] };
   reset({ SHOW_PEOPLE: false });
   comp.start();
+  open('people')[0].onData(update);
+  assert.strictEqual(slot(4).pop(), 'Anna|Example Str. 1, Düsseldorf');
+  assert(messages.every(function(m) { return !m[KEYS.PEOPLE] || m[KEYS.PEOPLE][0] === 0; }));
+  reset({ ADDRESS_LINES: false });
+  comp.start();
+  open('people')[0].onData(update);
+  assert.deepStrictEqual(slot(4), ['|']);
+  assert.strictEqual(messages[messages.length - 1][KEYS.PEOPLE][0], 1);
+});
+
+test('hiding people clears the scope', function() {
+  reset({ SHOW_PEOPLE: false, ADDRESS_LINES: false });
+  comp.start();
   assert.strictEqual(subs.length, 0);
-  assert.deepStrictEqual(messages[0][KEYS.PEOPLE], [0]);
+  assert.deepStrictEqual(messages[messages.length - 1][KEYS.PEOPLE], [0]);
+  assert.deepStrictEqual([slot(4), slot(5)], [['|'], ['|']]);
 });
 
 test('a plugin reading, and a late answer to an old subscription', function() {
-  reset({ SLOT_2: 'x:finance/stock/price', SHOW_PEOPLE: false });
+  reset({ SLOT_2: 'x:finance/stock/price', SHOW_PEOPLE: false, ADDRESS_LINES: false });
   comp.start();
   var old = open('finance')[0];
   old.onData({ instances: [{ instanceId: 'q', properties: {
     name: { shortText: { text: 'ACME' } }, price: { numericValue: { value: 123.4, unit: '€' } } } }] });
   assert.deepStrictEqual(slot(1), ['ACME|123€']);
-  store['clay-settings'] = JSON.stringify({ SLOT_2: 'hr', SHOW_PEOPLE: false });
+  store['clay-settings'] = JSON.stringify({ SLOT_2: 'hr', SHOW_PEOPLE: false, ADDRESS_LINES: false });
   comp.start();
   assert(old.closed);
   messages = [];
@@ -135,7 +162,7 @@ test('a plugin reading, and a late answer to an old subscription', function() {
 });
 
 test('a complication chosen in the Pebble app', function() {
-  reset({ SLOT_3: 'pref:1', SHOW_PEOPLE: false });
+  reset({ SLOT_3: 'pref:1', SHOW_PEOPLE: false, ADDRESS_LINES: false });
   comp.start();
   function t(s) { return { shortText: { text: s } }; }
   function pref(c, i, p, n) {
@@ -152,7 +179,7 @@ test('a complication chosen in the Pebble app', function() {
 });
 
 test('missing plugin and permission are named', function() {
-  reset({ SLOT_2: 'x:finance/stock/price', SHOW_PEOPLE: false });
+  reset({ SLOT_2: 'x:finance/stock/price', SHOW_PEOPLE: false, ADDRESS_LINES: false });
   comp.start();
   open('finance')[0].onError({ code: 'PLUGIN_UNAVAILABLE' });
   open('finance')[0].onError({ code: 'PERMISSION_DENIED' });
@@ -179,7 +206,7 @@ test('settings page lists plugins and people, and keeps a missing choice', funct
 });
 
 test('a message that got lost goes out again', function() {
-  reset({ SHOW_PEOPLE: false, SLOT_2: 'x:finance/stock/price' });
+  reset({ SHOW_PEOPLE: false, ADDRESS_LINES: false, SLOT_2: 'x:finance/stock/price' });
   var timeout = global.setTimeout;
   global.setTimeout = function(fn, ms) { if (ms === 1000) fn(); return 0; };   // retry at once
   try {

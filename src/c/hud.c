@@ -36,16 +36,16 @@ static void text(GContext *ctx, const char *s, const char *font, GRect r, GTextA
 #define ICAO_ALIGN  GTextAlignmentRight
 #define DATE_RECT   GRect(134, 69, 100, 22)
 #define DATE_ALIGN  GTextAlignmentLeft
-#define STATUS_Y    214     // map / ADS-B status, bottom of the scope
-#define QUIET_Y     232     // STBY pill, below the scope
+#define STATUS_Y    COMPACT(214, 178)     // map / ADS-B status, bottom of the scope
+#define QUIET_Y     COMPACT(232, 194)     // STBY pill, below the scope
 #else
 #define CLOCK_RECT  GRect(0, -7, SCR_W, 64)
 #define ICAO_RECT   GRect(4, 41, 96, 28)
 #define ICAO_ALIGN  GTextAlignmentLeft
 #define DATE_RECT   GRect(100, 46, 96, 22)
 #define DATE_ALIGN  GTextAlignmentRight
-#define STATUS_Y    193
-#define QUIET_Y     210
+#define STATUS_Y    COMPACT(193, 160)
+#define QUIET_Y     COMPACT(210, 177)
 #endif
 
 void hud_draw_header(GContext *ctx) {

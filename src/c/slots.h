@@ -3,6 +3,7 @@
 #include <pebble.h>
 
 #define SLOT_COUNT 4
+#define LINE_COUNT 2    // address lines at the bottom; COMP_SLOT 4 and 5
 
 typedef enum {
   SLOT_OFF = 0,

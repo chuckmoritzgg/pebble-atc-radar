@@ -147,7 +147,7 @@ static void inbox_handler(DictionaryIterator *iter, void *ctx) {
   bool settings_changed = settings_update_from_dict(iter);
   bool map_changed      = map_update_from_dict(iter);
   if (people_update_from_dict(iter)) layer_mark_dirty(s_scope_layer);
-  if (slots_update_from_dict(iter))  layer_mark_dirty(s_hud_layer);
+  if (slots_update_from_dict(iter))  mark_all_dirty();   // the scope may change size
   if (radar_update_traffic(iter)) layer_mark_dirty(s_scope_layer);
   if (settings_changed) apply_settings();
   if (settings_changed || map_changed) mark_all_dirty();

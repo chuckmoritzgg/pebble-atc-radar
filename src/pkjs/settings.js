@@ -22,7 +22,11 @@ function get() {
     var v = val(k);
     return typeof v === 'string' && v ? v : fallback;
   }
-  var unit = val('DISTANCE_UNIT'), show = val('SHOW_PEOPLE');
+  function toggle(k, fallback) {
+    var v = val(k);
+    return v === undefined || v === null ? fallback : !!v;
+  }
+  var unit = val('DISTANCE_UNIT');
   var types = val('AIRPORT_TYPES');
   return {
     airportTypes: types === 'L' ? 'L' : 'LM',
@@ -30,7 +34,9 @@ function get() {
     sweepMode: parseInt(val('SWEEP_MODE'), 10),
     slots: DEFAULT_SLOTS.map(function(d, i) { return choice('SLOT_' + (i + 1), d); }),
     people: [choice('PERSON_1', 'auto'), choice('PERSON_2', 'auto')],   // auto, off or an id
-    showPeople: show === undefined || show === null ? true : !!show,
+    showPeople: toggle('SHOW_PEOPLE', true),             // on the radar
+    addressLines: toggle('ADDRESS_LINES', true),         // in full, at the bottom
+    cornerDistance: choice('PERSON_SHOWS', 'address') === 'distance',
     distanceUnit: DISTANCE_UNITS.indexOf(unit) !== -1 ? unit : 'km'
   };
 }

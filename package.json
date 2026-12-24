@@ -59,6 +59,8 @@
             "PERSON_1",
             "PERSON_2",
             "SHOW_PEOPLE",
+            "ADDRESS_LINES",
+            "PERSON_SHOWS",
             "DISTANCE_UNIT",
             "COMP_SLOT",
             "COMP_LABEL",

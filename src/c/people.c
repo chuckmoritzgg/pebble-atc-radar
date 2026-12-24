@@ -10,7 +10,7 @@
 #include "map.h"
 #include "state.h"
 
-#define PERSIST_KEY_PEOPLE 55
+#define PERSIST_KEY_PEOPLE 60
 #define MAX_PEOPLE   2
 #define NAME_LEN     10
 #define PERSON_REC   (9 + NAME_LEN)

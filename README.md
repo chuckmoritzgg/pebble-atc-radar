@@ -38,7 +38,9 @@ Platforms: **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).
   [Pebble plugin](https://developer.repebble.com/guides/plugins/preview/).
 - **Two people who share their location with you**: a diamond on the scope, or
   an arrow on the rim when they are outside its range. A corner set to a person
-  shows their saved place (e.g. Home) or their distance from you. Positions
+  shows their saved place (e.g. Home), or the street or the distance. Two lines
+  at the bottom show the place or the address in full. Radar markers and
+  address lines can each be turned off. Positions
   older than 45 minutes are dimmed, and leave the scope after a day.
 - Local time and date, battery, Bluetooth and town.
 

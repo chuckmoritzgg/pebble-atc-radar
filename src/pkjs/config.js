@@ -82,6 +82,13 @@ function peopleSection(ctx) {
       person(2),
       {
         type: 'toggle',
+        messageKey: 'ADDRESS_LINES',
+        label: 'Show where they are at the bottom',
+        description: 'One line each: the place you named in the Location Sharing plugin, such as Home, or else the address. The radar gets a little smaller to make room.',
+        defaultValue: true
+      },
+      {
+        type: 'toggle',
         messageKey: 'SHOW_PEOPLE',
         label: 'Show them on the radar',
         description: 'Someone outside the radar range appears as an arrow on the rim, pointing their way.',
@@ -89,9 +96,19 @@ function peopleSection(ctx) {
       },
       {
         type: 'select',
+        messageKey: 'PERSON_SHOWS',
+        label: 'In a corner, show',
+        description: 'For a corner set to Person 1 or 2. Long street names are cut short there.',
+        defaultValue: 'address',
+        options: [
+          { label: 'Named place, else the street', value: 'address' },
+          { label: 'Named place, else the distance', value: 'distance' }
+        ]
+      },
+      {
+        type: 'select',
         messageKey: 'DISTANCE_UNIT',
         label: 'Distance in',
-        description: 'A corner set to a person shows their saved place, such as Home, or else how far they are from you.',
         defaultValue: 'km',
         options: [
           { label: 'Kilometres', value: 'km' },
