@@ -1,5 +1,7 @@
 # ATC Radar
 
+![ATC Radar on Pebble Time 2 and Pebble Round 2](store/banner-emery.png)
+
 A Pebble watchface that looks like an approach radar scope. It centres on the
 nearest airport with an ICAO code, draws that airport's runways and the rivers
 around it, and tells the time with two radar blips.
@@ -113,6 +115,12 @@ button presses, so there is no on-watch menu.)
 
 The map travels to the watch as compact byte arrays; the format is described
 at the top of `src/c/map.c`.
+
+## Store listing
+
+`store/` holds what the Pebble app store listing uses: the description, the
+release notes, a 720 x 320 banner and five screenshots per watch. The
+screenshots are from the emulator, with made-up people, aircraft and readings.
 
 ## Build
 
