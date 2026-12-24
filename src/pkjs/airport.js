@@ -21,6 +21,8 @@ var RIVER_BYTES_MAX  = 700;               // rivers + neighbours stay under the 
 var CACHE_KEY        = 'atc-radar-airport-v4';
 var SCOPE_RADIUS_PX  = 90;                // RADAR_R_MAX in src/c/layout.h
 
+var FULL_RADAR_REACH = 1.4;               // the corners of a full-screen radar
+
 var lastError = '';
 var lookupRunning = false;
 var mapListener = null;
@@ -99,7 +101,8 @@ function sortRunways(runways) {
 // Other airports inside the scope, placed relative to the map's airport.
 function neighborsOf(ad, rangeNm) {
   var project = geo.projector(ad.lat, ad.lon);
-  return airports.within(ad.lat, ad.lon, rangeNm * geo.M_PER_NM, ad.icao).map(function(n) {
+  var radiusNm = rangeNm * (settings.get().fullRadar ? FULL_RADAR_REACH : 1);
+  return airports.within(ad.lat, ad.lon, radiusNm * geo.M_PER_NM, ad.icao).map(function(n) {
     var p = project(n.lat, n.lon);
     return { icao: n.icao, x: p.x, y: p.y, runways: sortRunways(airports.runways(n)) };
   });

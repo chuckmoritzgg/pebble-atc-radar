@@ -1,12 +1,13 @@
-// complications.js — fills the watchface's four slots from Pebble plugins.
+// complications.js — fills the watchface's slots from Pebble plugins.
 //
 // A slot setting is one of
-//   off, steps, hr, utc, wx     drawn by the watch itself
+//   off, steps, hr, utc, wx,
+//   alarm                       drawn by the watch itself
 //   p1, p2                      a person from the Location Sharing plugin
 //   pref:N                      the Nth complication chosen in the Pebble app
 //   x:category/item/property    any other plugin's reading
 // The watch gets a label and a value for the last three kinds, PEOPLE for the
-// scope, and the two address lines at the bottom as slots 4 and 5.
+// scope, and the two address lines at the bottom as slots 7 and 8.
 var keys = require('message_keys');
 var airport = require('./airport');
 var messaging = require('./messaging');
@@ -16,7 +17,7 @@ var settings = require('./settings');
 
 var PEOPLE_CACHE_KEY = 'atc-radar-people-v1';   // names for the settings page
 var MAX_LABEL_BYTES = 15, MAX_VALUE_BYTES = 63; // COMP_* sizes in src/c/slots.h
-var LINE_SLOT = 4;
+var LINE_SLOT = settings.DEFAULT_SLOTS.length;
 var POSITION_MAX_AGE_MS = 5 * 60 * 1000;
 
 var subs = [];
@@ -176,13 +177,23 @@ function sendLines(picked, s) {
 function renderPeople() {
   var s = settings.get();
   var picked = people.pick(sharing || [], s.people);
+  if (s.hideNames) {
+    picked = picked.map(function(p) {
+      if (!p) return p;
+      var anonymous = {};
+      Object.keys(p).forEach(function(k) { anonymous[k] = p[k]; });
+      anonymous.label = '';
+      return anonymous;
+    });
+  }
   s.slots.forEach(function(choice, slot) {
     var i = ['p1', 'p2'].indexOf(choice);
     if (i === -1) return;
     var p = picked[i];
     if (p) { sendSlot(slot, p.label, people.valueText(p, here, s.distanceUnit, s.cornerDistance), people.roundTime(p.time)); return; }
     var known = cachedPeople().filter(function(c) { return c.id === s.people[i]; })[0];
-    sendSlot(slot, known ? known.name.split(/\s+/)[0] : 'Person ' + (i + 1), sharingError || '--');
+    var label = known ? known.name.split(/\s+/)[0] : 'Person ' + (i + 1);
+    sendSlot(slot, s.hideNames ? '' : label, sharingError || '--');
   });
   if (sharing || !s.addressLines) sendLines(picked, s);
   // Until the plugin has answered, the watch keeps the positions it has.

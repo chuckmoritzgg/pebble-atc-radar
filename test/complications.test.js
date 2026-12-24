@@ -52,7 +52,7 @@ function test(name, fn) { tests.push([name, fn]); }
 
 test('defaults keep the old readouts and need no slot subscription', function() {
   reset();
-  assert.deepStrictEqual(settings.get().slots, ['steps', 'hr', 'utc', 'wx']);
+  assert.deepStrictEqual(settings.get().slots, ['steps', 'hr', 'utc', 'wx', 'off', 'off', 'off']);
   assert.strictEqual(settings.get().showPeople, true);
   comp.start();
   assert.strictEqual(subs.length, 1);
@@ -102,7 +102,7 @@ test('two people in slots and on the scope, without repeats', function() {
   ] };
   open('people')[0].onData(update);
   assert.deepStrictEqual(slot(0), ['wife|7.0km']);                  // no address
-  assert.deepStrictEqual([slot(4), slot(5)], [['wife|7.0km'], ['Ben|Home']]);
+  assert.deepStrictEqual([slot(7), slot(8)], [['wife|7.0km'], ['Ben|Home']]);
   assert.deepStrictEqual(slot(3), ['Ben|Home']);
   var n = messages.length;
   assert.strictEqual(messages[n - 1][KEYS.PEOPLE][0], 2);
@@ -129,13 +129,27 @@ test('radar off keeps the address lines, and the other way round', function() {
   reset({ SHOW_PEOPLE: false });
   comp.start();
   open('people')[0].onData(update);
-  assert.strictEqual(slot(4).pop(), 'Anna|Example Str. 1, Düsseldorf');
+  assert.strictEqual(slot(7).pop(), 'Anna|Example Str. 1, Düsseldorf');
   assert(messages.every(function(m) { return !m[KEYS.PEOPLE] || m[KEYS.PEOPLE][0] === 0; }));
   reset({ ADDRESS_LINES: false });
   comp.start();
   open('people')[0].onData(update);
-  assert.deepStrictEqual(slot(4), ['|']);
+  assert.deepStrictEqual(slot(7), ['|']);
   assert.strictEqual(messages[messages.length - 1][KEYS.PEOPLE][0], 1);
+});
+
+test('hidden names', function() {
+  reset({ HIDE_NAMES: true, SLOT_5: 'p1' });
+  comp.start();
+  open('people')[0].onData({ instances: [person('1', 'Anna', 51.2, 6.9, { place: 'Home' })] });
+  assert.strictEqual(slot(4).pop(), '|Home');
+  assert.strictEqual(slot(7).pop(), '|Home');
+  assert.strictEqual(JSON.stringify(messages).indexOf('Anna'), -1);
+  var rec = messages.filter(function(m) { return m[KEYS.PEOPLE]; }).pop()[KEYS.PEOPLE];
+  assert.deepStrictEqual(rec.slice(10), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  store['clay-settings'] = '{}';
+  comp.start();                                                      // names come back at once
+  assert.strictEqual(slot(7).pop(), 'Anna|Home');
 });
 
 test('hiding people clears the scope', function() {
@@ -143,7 +157,7 @@ test('hiding people clears the scope', function() {
   comp.start();
   assert.strictEqual(subs.length, 0);
   assert.deepStrictEqual(messages[messages.length - 1][KEYS.PEOPLE], [0]);
-  assert.deepStrictEqual([slot(4), slot(5)], [['|'], ['|']]);
+  assert.deepStrictEqual([slot(7), slot(8)], [['|'], ['|']]);
 });
 
 test('a plugin reading, and a late answer to an old subscription', function() {

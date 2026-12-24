@@ -162,6 +162,7 @@ bool map_update_from_dict(DictionaryIterator *iter) {
 // ── Drawing ─────────────────────────────────────────────────────────────────
 // Clip segment a-b to the scope circle. Returns false if nothing is inside.
 static bool clip_to_scope(GPoint *a, GPoint *b) {
+  if (g_state.full_radar) return true;   // the screen edge clips
   float ax = a->x - CX, ay = a->y - CY, dx = b->x - a->x, dy = b->y - a->y;
   float r2 = (float)RADAR_R_MAX * RADAR_R_MAX;
   float A = dx * dx + dy * dy;
@@ -205,11 +206,6 @@ void map_draw_rivers(GContext *ctx) {
   graphics_context_set_stroke_width(ctx, 1);
 }
 
-static bool inside_radar(GPoint p) {
-  int dx = p.x - CX, dy = p.y - CY;
-  return dx * dx + dy * dy <= RADAR_R_MAX * RADAR_R_MAX;
-}
-
 // Extended centre line from a threshold outward (ux, uy: unit vector * 1024).
 // solid, total: lengths in px of the solid part and of the whole line.
 static void draw_extension(GContext *ctx, GPoint thr, int ux, int uy, int solid, int total) {
@@ -218,7 +214,7 @@ static void draw_extension(GContext *ctx, GPoint thr, int ux, int uy, int solid,
   for (int s = solid + 3; s + 4 < total; s += 8) {
     GPoint a = GPoint(thr.x + ux * s / 1024,       thr.y + uy * s / 1024);
     GPoint b = GPoint(thr.x + ux * (s + 4) / 1024, thr.y + uy * (s + 4) / 1024);
-    if (!inside_radar(b)) break;
+    if (!scope_contains(b, 0)) break;
     draw_line_alpha(ctx, a, b, TH_DIM, ALPHA_100);
   }
 }
@@ -278,7 +274,7 @@ static void draw_neighbors(GContext *ctx) {
     if (off + 9 + nr * 8 > s_nb_len) break;
     off += 9 + nr * 8;
     GPoint c = to_screen(rd16(rec) * RIVER_UNIT_M, rd16(rec + 2) * RIVER_UNIT_M);
-    if (!inside_radar(c)) continue;
+    if (!scope_contains(c, 0)) continue;
     const uint8_t *rw = rec + 9;
     int32_t longest_m = 0;
     for (int r = 0; r < nr; r++) {

@@ -72,19 +72,26 @@ void hud_draw_header(GContext *ctx) {
   if (m < 0 || m > 11) m = 0;
   snprintf(ldate, sizeof(ldate), "%d. %s", g_state.now.tm_mday, MONTH_ABBR[m]);
   text(ctx, ldate, FONT_KEY_GOTHIC_18_BOLD, DATE_RECT, DATE_ALIGN, THEME(GColorDarkGreen, GColorGreen));
+
+  // The boxes behind the ICAO code and the date reach into the clock's
+  // digits, so the digits go on top once more, without a box.
+  graphics_context_set_text_color(ctx, TH_FG);
+  graphics_draw_text(ctx, ltime, s_clock_font, CLOCK_RECT, GTextOverflowModeFill, GTextAlignmentCenter, NULL);
 }
 
 // ── Status ──────────────────────────────────────────────────────────────────
 void hud_draw_status(GContext *ctx) {
+  // Both notes move up when the bottom centre holds a complication.
+  int free_y = slots_bottom_centre_top();
   // Map or ADS-B status (e.g. "ADSB NET") at the bottom of the scope
   if (map_has_airport() && map_status()[0]) {
-    text(ctx, map_status(), FONT_KEY_GOTHIC_14_BOLD, GRect(CX - 50, STATUS_Y, 100, 16),
+    text(ctx, map_status(), FONT_KEY_GOTHIC_14_BOLD, GRect(CX - 50, free_y - 34 < STATUS_Y ? free_y - 34 : STATUS_Y, 100, 16),
          GTextAlignmentCenter, TH_DIM);
   }
 
   // Quiet Time: the watch is silent, like a transponder set to standby.
   if (g_state.quiet)
-    draw_pill(ctx, "STBY", fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD), CX, QUIET_Y, 18, GColorWhite, GColorOrange);
+    draw_pill(ctx, "STBY", fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD), CX, free_y - 18 < QUIET_Y ? free_y - 18 : QUIET_Y, 18, GColorWhite, GColorOrange);
 
 #if defined(PBL_ROUND)
   // Battery and Bluetooth, top centre above the clock

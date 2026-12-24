@@ -8,7 +8,7 @@ function rangeSetting(v) {
 }
 
 // Slot defaults: the readouts the watchface always had.
-var DEFAULT_SLOTS = ['steps', 'hr', 'utc', 'wx'];
+var DEFAULT_SLOTS = ['steps', 'hr', 'utc', 'wx', 'off', 'off', 'off'];
 var DISTANCE_UNITS = ['km', 'nm', 'mi'];
 
 function get() {
@@ -36,6 +36,8 @@ function get() {
     people: [choice('PERSON_1', 'auto'), choice('PERSON_2', 'auto')],   // auto, off or an id
     showPeople: toggle('SHOW_PEOPLE', true),             // on the radar
     addressLines: toggle('ADDRESS_LINES', true),         // in full, at the bottom
+    hideNames: toggle('HIDE_NAMES', false),
+    fullRadar: toggle('FULL_RADAR', false),              // fills the screen
     cornerDistance: choice('PERSON_SHOWS', 'address') === 'distance',
     distanceUnit: DISTANCE_UNITS.indexOf(unit) !== -1 ? unit : 'km'
   };

@@ -4,8 +4,10 @@ var DEFAULT_SLOTS = require('./settings').DEFAULT_SLOTS;
 
 // Slot n is the same reading on both watches, but not the same corner.
 var PLACES = {
-  rect: ['Top left', 'Top right', 'Bottom left', 'Bottom right'],
-  round: ['Upper left', 'Lower left', 'Upper right', 'Lower right']
+  rect: ['Top left', 'Top right', 'Bottom left', 'Bottom right',
+         'Extra: middle left', 'Extra: middle right', 'Extra: bottom centre'],
+  round: ['Upper left', 'Lower left', 'Upper right', 'Lower right',
+          'Extra: bottom left', 'Extra: bottom right', 'Extra: bottom centre']
 };
 
 // Names come from plugins and end up inside the page's script.
@@ -27,6 +29,7 @@ function complicationsSection(ctx) {
     { label: 'Heart rate', value: 'hr' },
     { label: 'UTC time', value: 'utc' },
     { label: 'Weather', value: 'wx' },
+    { label: 'Next alarm on the watch', value: 'alarm' },
     { label: 'Location sharing', value: [
       { label: 'Person 1', value: 'p1' },
       { label: 'Person 2', value: 'p2' }
@@ -45,7 +48,7 @@ function complicationsSection(ctx) {
     type: 'section',
     items: [
       { type: 'heading', defaultValue: 'Complications' },
-      { type: 'text', defaultValue: 'What each corner of the watchface shows. Readings from plugins appear here once the plugin is installed and turned on in the Pebble app.' }
+      { type: 'text', defaultValue: 'What each place on the watchface shows. The three extra places are empty until you fill them, and cover a bit of the radar. Readings from plugins appear here once the plugin is installed and turned on in the Pebble app.' }
     ].concat(DEFAULT_SLOTS.map(function(def, i) {
       var now = ctx.current && ctx.current.slots[i];
       return {
@@ -86,6 +89,13 @@ function peopleSection(ctx) {
         label: 'Show where they are at the bottom',
         description: 'One line each: the place you named in the Location Sharing plugin, such as Home, or else the address. The radar gets a little smaller to make room.',
         defaultValue: true
+      },
+      {
+        type: 'toggle',
+        messageKey: 'HIDE_NAMES',
+        label: 'Hide their names',
+        description: 'Colours tell them apart: person 1 is purple or pink, person 2 brown or yellow.',
+        defaultValue: false
       },
       {
         type: 'toggle',
@@ -174,6 +184,13 @@ function build(ctx) {
           messageKey: 'HIDE_HANDS',
           label: 'Hide the hour and minute hands',
           description: 'The big digital clock still shows the time.',
+          defaultValue: false
+        },
+        {
+          type: 'toggle',
+          messageKey: 'FULL_RADAR',
+          label: 'Full-screen radar',
+          description: 'The map fills the whole screen behind the clock instead of a circle.',
           defaultValue: false
         },
         {

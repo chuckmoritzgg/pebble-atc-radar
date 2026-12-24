@@ -29,10 +29,13 @@ Platforms: **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).
   parked aircraft and airport vehicles) is left off. The sweep runs always,
   never, or while the traffic is live after a wrist flick (the default, to save
   battery).
+- **Full-screen radar** (settings): the map fills the screen behind the clock
+  instead of a circle.
 - **Dark mode** (settings): a black scope with light text and lines.
 - **Quiet Time**: an orange `STBY` pill (a transponder on standby) shows
   below the scope while the watch is silenced.
-- **Complications**: four corners, each set in the settings to steps (green once
+- **Complications**: four corners and three extra places, each set in the
+  settings to the next alarm on the watch, steps (green once
   the daily goal is reached), heart rate, UTC, weather, a person, one of the
   complications chosen in the Pebble app, or any reading of an installed
   [Pebble plugin](https://developer.repebble.com/guides/plugins/preview/).
@@ -40,7 +43,7 @@ Platforms: **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).
   an arrow on the rim when they are outside its range. A corner set to a person
   shows their saved place (e.g. Home), or the street or the distance. Two lines
   at the bottom show the place or the address in full. Radar markers and
-  address lines can each be turned off. Positions
+  address lines can each be turned off, and names hidden. Positions
   older than 45 minutes are dimmed, and leave the scope after a day.
 - Local time and date, battery, Bluetooth and town.
 
@@ -93,7 +96,7 @@ button presses, so there is no on-watch menu.)
 | `src/c/radar.c` | Range rings, sweep, live traffic targets, clock hands |
 | `src/c/people.c` | Shared locations on the scope |
 | `src/c/hud.c` | ICAO code, time, date, battery and Bluetooth |
-| `src/c/slots.c` | The four configurable corners |
+| `src/c/slots.c` | The configurable places |
 | `src/c/settings.c` | Settings and last weather, kept in persistent storage |
 | `src/c/draw.c` | Dithered lines and fills, status icons |
 | `src/pkjs/index.js` | Phone entry point |

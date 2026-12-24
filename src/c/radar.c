@@ -60,11 +60,23 @@ static int ring_step_nm(int range) {
 static void draw_rings(GContext *ctx) {
   int range = map_range_nm();
   int step  = ring_step_nm(range);
-  for (int nm = step; nm < range; nm += step) {
+  bool full = g_state.full_radar;
+  for (int nm = step; full || nm < range; nm += step) {
     int r = nm * RADAR_R_MAX / range;
+    if (r > SCR_H) break;
     for (int d = 0; d < 360; d += 2) {
       draw_line_alpha(ctx, polar(CX, CY, r, d), polar(CX, CY, r, d + 1), TH_DIM, ALPHA_100);
     }
+  }
+  char lbl[8];
+  graphics_context_set_text_color(ctx, TH_DIM);
+  if (full) {
+    // No rim: the innermost ring carries its distance instead
+    snprintf(lbl, sizeof(lbl), "%dNM", step);
+    GPoint p = polar(CX, CY, step * RADAR_R_MAX / range, 135);
+    graphics_draw_text(ctx, lbl, fonts_get_system_font(FONT_KEY_GOTHIC_14), GRect(p.x + 2, p.y - 4, 32, 16),
+                       GTextOverflowModeFill, GTextAlignmentLeft, NULL);
+    return;
   }
   for (int d = 0; d < 360; d += 5) {
     int tick_len = (d % 30 == 0) ? 6 : 3;
@@ -76,27 +88,26 @@ static void draw_rings(GContext *ctx) {
   graphics_draw_circle(ctx, GPoint(CX, CY), RADAR_R_MAX);
 
   // Range label on the outer ring
-  char lbl[8];
   snprintf(lbl, sizeof(lbl), "%dNM", range);
-  graphics_context_set_text_color(ctx, TH_DIM);
   GPoint p = polar(CX, CY, RADAR_R_MAX - 12, 135);
   graphics_draw_text(ctx, lbl, fonts_get_system_font(FONT_KEY_GOTHIC_14), GRect(p.x - 16, p.y - 9, 32, 16),
                      GTextOverflowModeFill, GTextAlignmentCenter, NULL);
 }
 
 static void draw_sweep(GContext *ctx, int sweep_deg) {
+  int reach = g_state.full_radar ? 190 : RADAR_R_MAX;    // past the farthest corner
   static const AlphaLevel trail_alpha[] = { ALPHA_75, ALPHA_50, ALPHA_50, ALPHA_25, ALPHA_12 };
   for (int lvl = 4; lvl >= 0; lvl--) {
     int trail_deg = sweep_deg - (lvl + 1) * 6;
     if (trail_deg < 0) trail_deg += 360;
     for (int d = trail_deg; d < trail_deg + 6; d += 2) {
-      draw_line_alpha(ctx, GPoint(CX, CY), polar(CX, CY, RADAR_R_MAX, d % 360),
+      draw_line_alpha(ctx, GPoint(CX, CY), polar(CX, CY, reach, d % 360),
                       GColorJaegerGreen, trail_alpha[lvl]);
     }
   }
   graphics_context_set_stroke_color(ctx, GColorJaegerGreen);
   graphics_context_set_stroke_width(ctx, 2);
-  graphics_draw_line(ctx, GPoint(CX, CY), polar(CX, CY, RADAR_R_MAX, sweep_deg));
+  graphics_draw_line(ctx, GPoint(CX, CY), polar(CX, CY, reach, sweep_deg));
   graphics_context_set_stroke_width(ctx, 1);
 }
 
@@ -107,8 +118,7 @@ static void draw_targets(GContext *ctx) {
   for (int i = 0; i < s_traffic_n; i++) {
     const Traffic *t = &s_traffic[i];
     GPoint p = map_to_screen(t->x10 * 10, t->y10 * 10);
-    int dx = p.x - CX, dy = p.y - CY;
-    if (dx * dx + dy * dy > RADAR_R_MAX * RADAR_R_MAX) continue;
+    if (!scope_contains(p, 0)) continue;
     // Target: a bold square with a track vector; callsign beside it
     graphics_context_set_stroke_color(ctx, THEME(GColorIslamicGreen, GColorGreen));
     graphics_context_set_stroke_width(ctx, 3);
@@ -153,8 +163,8 @@ void radar_draw_hands(GContext *ctx) {
   const struct tm *now = &g_state.now;
   int hr_ang  = (now->tm_hour % 12) * 30 + now->tm_min / 2;
   int min_ang = now->tm_min * 6;
-  int r_hr    = 50 * RADAR_R_MAX / 100;
-  int r_min   = 84 * RADAR_R_MAX / 100;
+  int r_hr    = 50 * HAND_R / 100;
+  int r_min   = 84 * HAND_R / 100;
 
   GPoint hr_pt   = polar(CX, CY, r_hr,  hr_ang);
   GPoint min_pt  = polar(CX, CY, r_min, min_ang);
@@ -212,8 +222,8 @@ void radar_draw_hand_labels(GContext *ctx) {
   const struct tm *now = &g_state.now;
   int hr_ang  = (now->tm_hour % 12) * 30 + now->tm_min / 2;
   int min_ang = now->tm_min * 6;
-  GPoint hr_pt  = polar(CX, CY, 50 * RADAR_R_MAX / 100, hr_ang);
-  GPoint min_pt = polar(CX, CY, 84 * RADAR_R_MAX / 100, min_ang);
+  GPoint hr_pt  = polar(CX, CY, 50 * HAND_R / 100, hr_ang);
+  GPoint min_pt = polar(CX, CY, 84 * HAND_R / 100, min_ang);
   GFont f14 = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
   char hcall[8], mcall[8];
   snprintf(hcall, sizeof(hcall), "DLH%02d", now->tm_hour % 100);
