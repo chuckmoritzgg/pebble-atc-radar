@@ -5,9 +5,11 @@ var DEFAULT_SLOTS = require('./settings').DEFAULT_SLOTS;
 // Slot n is the same reading on both watches, but not the same corner.
 var PLACES = {
   rect: ['Top left', 'Top right', 'Bottom left', 'Bottom right',
-         'Extra: middle left', 'Extra: middle right', 'Extra: bottom centre'],
+         'Extra: upper middle left', 'Extra: upper middle right', 'Extra: bottom centre',
+         'Extra: lower middle left', 'Extra: lower middle right', 'Extra: top centre'],
   round: ['Upper left', 'Lower left', 'Upper right', 'Lower right',
-          'Extra: bottom left', 'Extra: bottom right', 'Extra: bottom centre']
+          'Extra: bottom left', 'Extra: bottom right', 'Extra: bottom centre',
+          'Extra: inner left', 'Extra: inner right', 'Extra: top centre']
 };
 
 // Names come from plugins and end up inside the page's script.
@@ -48,7 +50,7 @@ function complicationsSection(ctx) {
     type: 'section',
     items: [
       { type: 'heading', defaultValue: 'Complications' },
-      { type: 'text', defaultValue: 'What each place on the watchface shows. The three extra places are empty until you fill them, and cover a bit of the radar. Readings from plugins appear here once the plugin is installed and turned on in the Pebble app.' }
+      { type: 'text', defaultValue: 'What each place on the watchface shows. The six extra places are empty until you fill them, and cover a bit of the radar. Readings from plugins appear here once the plugin is installed and turned on in the Pebble app.' }
     ].concat(DEFAULT_SLOTS.map(function(def, i) {
       var now = ctx.current && ctx.current.slots[i];
       return {

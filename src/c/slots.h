@@ -2,8 +2,8 @@
 #pragma once
 #include <pebble.h>
 
-#define SLOT_COUNT 7    // four corners, then three extra places
-#define LINE_COUNT 2    // address lines at the bottom; COMP_SLOT 7 and 8
+#define SLOT_COUNT 10   // four corners, then six extra places
+#define LINE_COUNT 2    // address lines at the bottom; COMP_SLOT 10 and 11
 
 typedef enum {
   SLOT_OFF = 0,

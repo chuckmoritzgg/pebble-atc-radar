@@ -6,7 +6,7 @@
 #include "state.h"
 
 #define PERSIST_KEY_SLOT_KINDS 50
-#define PERSIST_KEY_SLOT_TEXT  51    // 51..59, the last two for the address lines
+#define PERSIST_KEY_SLOT_TEXT  51    // 51..62, the last two for the address lines
 #define LABEL_SIZE 16
 #define VALUE_SIZE 64
 #define TEXT_COUNT (SLOT_COUNT + LINE_COUNT)
@@ -36,9 +36,12 @@ static const SlotPlace PLACES[SLOT_COUNT] = {
   {  52, 50, 194, 208, GTextAlignmentCenter },   // bottom left
   { 158, 50, 194, 208, GTextAlignmentCenter },   // bottom right
   { 104, 52, 216, 230, GTextAlignmentCenter },   // bottom centre
+  {  56, 46, 138, 151, GTextAlignmentCenter },   // inner left
+  { 156, 46, 138, 151, GTextAlignmentCenter },   // inner right
+  { 104, 52,  88, 101, GTextAlignmentCenter },   // top centre
 };
-// The last three over the smaller scope, above the address lines
-static const SlotPlace COMPACT_PLACES[SLOT_COUNT - 4] = {
+// Slots 5..7 over the smaller scope, above the address lines
+static const SlotPlace COMPACT_PLACES[3] = {
   {  56, 46, 176, 190, GTextAlignmentCenter },
   { 158, 46, 176, 190, GTextAlignmentCenter },
   { 106, 48, 176, 190, GTextAlignmentCenter },
@@ -49,9 +52,12 @@ static const SlotPlace PLACES[SLOT_COUNT] = {
   { 138, 60,  64,  79, GTextAlignmentRight },    // top right
   {   2, 68, 186, 202, GTextAlignmentLeft  },    // bottom left
   { 130, 68, 186, 202, GTextAlignmentRight },    // bottom right
-  {   2, 56, 116, 130, GTextAlignmentLeft  },    // middle left
-  { 142, 56, 116, 130, GTextAlignmentRight },    // middle right
+  {   2, 56, 104, 118, GTextAlignmentLeft  },    // upper middle left
+  { 142, 56, 104, 118, GTextAlignmentRight },    // upper middle right
   {  72, 56, 186, 202, GTextAlignmentCenter },   // bottom centre
+  {   2, 56, 145, 159, GTextAlignmentLeft  },    // lower middle left
+  { 142, 56, 145, 159, GTextAlignmentRight },    // lower middle right
+  {  72, 56,  46,  59, GTextAlignmentCenter },   // top centre
 };
 #endif
 
@@ -104,7 +110,8 @@ static void copy_text(char *dst, size_t size, const Tuple *t) {
 bool slots_update_from_dict(DictionaryIterator *iter) {
   const uint32_t setting[SLOT_COUNT] = {
     MESSAGE_KEY_SLOT_1, MESSAGE_KEY_SLOT_2, MESSAGE_KEY_SLOT_3, MESSAGE_KEY_SLOT_4,
-    MESSAGE_KEY_SLOT_5, MESSAGE_KEY_SLOT_6, MESSAGE_KEY_SLOT_7
+    MESSAGE_KEY_SLOT_5, MESSAGE_KEY_SLOT_6, MESSAGE_KEY_SLOT_7, MESSAGE_KEY_SLOT_8,
+    MESSAGE_KEY_SLOT_9, MESSAGE_KEY_SLOT_10
   };
   bool changed = false;
   for (int i = 0; i < SLOT_COUNT; i++) {
@@ -229,7 +236,7 @@ static void draw_wx(GContext *ctx, const SlotPlace *p) {
 #if defined(PBL_ROUND)
     int y = p->label_y - 4;
 #else
-    int y = p->value_y - (p->value_y < CY ? 15 : 20);   // the header is close above the top corners
+    int y = p->value_y - (p->value_y - p->label_y < 16 ? 15 : 20);   // closer where rows are tight
 #endif
     draw_line_fit(ctx, p, buf, true, y, TH_FG);
   }
@@ -284,15 +291,20 @@ static SlotPlace place_of(int i) {
   SlotPlace p = PLACES[i];
   if (!g_state.compact) return p;
 #if defined(PBL_ROUND)
-  if (i >= 4) p = COMPACT_PLACES[i - 4];
+  if (i >= 4 && i <= 6) p = COMPACT_PLACES[i - 4];
 #else
-  if (p.label_y > 150) { p.label_y -= 27; p.value_y -= 27; }   // above the address lines
+  // Everything moves up to make room for the address lines
+  if (p.label_y > 180)      { p.label_y -= 27; p.value_y -= 27; }
+  else if (p.label_y > 140) { p.label_y = 128; p.value_y = 141; }
+  else if (p.label_y > 100) { p.label_y = 97;  p.value_y = 110; }
 #endif
   return p;
 }
 
+#define BOTTOM_CENTRE 6
+
 int slots_bottom_centre_top(void) {
-  return s_kind[SLOT_COUNT - 1] == SLOT_OFF ? SCR_H + 40 : place_of(SLOT_COUNT - 1).label_y;
+  return s_kind[BOTTOM_CENTRE] == SLOT_OFF ? SCR_H + 40 : place_of(BOTTOM_CENTRE).label_y;
 }
 
 void slots_draw(GContext *ctx) {

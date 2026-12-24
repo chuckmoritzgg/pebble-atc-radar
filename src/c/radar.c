@@ -49,31 +49,19 @@ bool radar_update_traffic(DictionaryIterator *iter) {
   return true;
 }
 
-// Ring spacing that keeps the scope readable at every range.
-static int ring_step_nm(int range) {
-  if (range <= 4)  return 1;
-  if (range <= 10) return 2;
-  if (range <= 20) return 5;
-  return 10;
-}
-
+// One range circle: the rim, or on a full-screen radar, which has no rim, a
+// ring at about half the range.
 static void draw_rings(GContext *ctx) {
   int range = map_range_nm();
-  int step  = ring_step_nm(range);
-  bool full = g_state.full_radar;
-  for (int nm = step; full || nm < range; nm += step) {
-    int r = nm * RADAR_R_MAX / range;
-    if (r > SCR_H) break;
-    for (int d = 0; d < 360; d += 2) {
-      draw_line_alpha(ctx, polar(CX, CY, r, d), polar(CX, CY, r, d + 1), TH_DIM, ALPHA_100);
-    }
-  }
-  char lbl[8];
+  char lbl[16];
   graphics_context_set_text_color(ctx, TH_DIM);
-  if (full) {
-    // No rim: the innermost ring carries its distance instead
-    snprintf(lbl, sizeof(lbl), "%dNM", step);
-    GPoint p = polar(CX, CY, step * RADAR_R_MAX / range, 135);
+  if (g_state.full_radar) {
+    int nm = range > 1 ? range / 2 : 1;
+    int r  = nm * RADAR_R_MAX / range;
+    for (int d = 0; d < 360; d += 2)
+      draw_line_alpha(ctx, polar(CX, CY, r, d), polar(CX, CY, r, d + 1), TH_DIM, ALPHA_100);
+    snprintf(lbl, sizeof(lbl), "%dNM", nm);
+    GPoint p = polar(CX, CY, r, 135);
     graphics_draw_text(ctx, lbl, fonts_get_system_font(FONT_KEY_GOTHIC_14), GRect(p.x + 2, p.y - 4, 32, 16),
                        GTextOverflowModeFill, GTextAlignmentLeft, NULL);
     return;

@@ -7,7 +7,7 @@
 //   pref:N                      the Nth complication chosen in the Pebble app
 //   x:category/item/property    any other plugin's reading
 // The watch gets a label and a value for the last three kinds, PEOPLE for the
-// scope, and the two address lines at the bottom as slots 7 and 8.
+// scope, and the two address lines at the bottom as slots 10 and 11.
 var keys = require('message_keys');
 var airport = require('./airport');
 var messaging = require('./messaging');

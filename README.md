@@ -15,7 +15,7 @@ Platforms: **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).
 - **Runways** with centre lines, extended centre lines out to 10 NM and designators
   (e.g. 05R / 23L) in small grey type placed so they never overlap, to scale;
   when zoomed out the airport keeps a minimum size.
-- **Range rings**. 5 NM by default; set it to Auto (fits the runways), 10, 20
+- **One range circle**. 5 NM by default; set it to Auto (fits the runways), 10, 20
   or 40 NM in the settings.
 - **Rivers** near the airport, a smooth rough outline in blue, clipped to the scope.
 - **Neighbouring airports** inside the scope, in grey with their ICAO code.
@@ -34,7 +34,7 @@ Platforms: **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).
 - **Dark mode** (settings): a black scope with light text and lines.
 - **Quiet Time**: an orange `STBY` pill (a transponder on standby) shows
   below the scope while the watch is silenced.
-- **Complications**: four corners and three extra places, each set in the
+- **Complications**: four corners and six extra places, each set in the
   settings to the next alarm on the watch, steps (green once
   the daily goal is reached), heart rate, UTC, weather, a person, one of the
   complications chosen in the Pebble app, or any reading of an installed

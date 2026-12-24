@@ -8,7 +8,7 @@ function rangeSetting(v) {
 }
 
 // Slot defaults: the readouts the watchface always had.
-var DEFAULT_SLOTS = ['steps', 'hr', 'utc', 'wx', 'off', 'off', 'off'];
+var DEFAULT_SLOTS = ['steps', 'hr', 'utc', 'wx', 'off', 'off', 'off', 'off', 'off', 'off'];
 var DISTANCE_UNITS = ['km', 'nm', 'mi'];
 
 function get() {
