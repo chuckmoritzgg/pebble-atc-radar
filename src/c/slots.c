@@ -34,7 +34,7 @@ static const SlotPlace PLACES[SLOT_COUNT] = {
 };
 #else
 static const SlotPlace PLACES[SLOT_COUNT] = {
-  {   2, 60,  64,  79, GTextAlignmentLeft  },    // top left
+  {   2, 60,  67,  81, GTextAlignmentLeft  },    // top left, below the ICAO code
   { 138, 60,  64,  79, GTextAlignmentRight },    // top right
   {   2, 68, 186, 202, GTextAlignmentLeft  },    // bottom left
   { 130, 68, 186, 202, GTextAlignmentRight },    // bottom right
@@ -178,7 +178,8 @@ static void draw_utc(GContext *ctx, const SlotPlace *p) {
 #endif
   draw_line_fit(ctx, p, "UTC", false, label_y, THEME(GColorDarkGreen, GColorGreen));
   draw_text_boxed(ctx, buf, fonts_get_system_font(FONT_KEY_LECO_20_BOLD_NUMBERS),
-                  GRect(p->x, time_y, p->w, 20), p->align, TH_FG);
+                  GRect(p->align == GTextAlignmentCenter ? p->x - 5 : p->x, time_y, p->align == GTextAlignmentCenter ? p->w + 10 : p->w, 20),
+                  p->align, TH_FG);
 }
 
 static void draw_wx(GContext *ctx, const SlotPlace *p) {
@@ -188,7 +189,7 @@ static void draw_wx(GContext *ctx, const SlotPlace *p) {
 #if defined(PBL_ROUND)
     int y = p->label_y - 4;
 #else
-    int y = p->value_y - (p->value_y < CY ? 16 : 20);   // the date is close above the top corners
+    int y = p->value_y - (p->value_y < CY ? 15 : 20);   // the header is close above the top corners
 #endif
     draw_line_fit(ctx, p, buf, true, y, TH_FG);
   }

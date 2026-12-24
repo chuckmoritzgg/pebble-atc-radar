@@ -49,13 +49,19 @@ bool people_update_from_dict(DictionaryIterator *iter) {
   return true;
 }
 
-static void draw_name(GContext *ctx, const char *name, GPoint near, GColor col) {
+// at: a diamond, or with rim set the direction (ux, uy) of an arrow at the edge.
+static void draw_name(GContext *ctx, const char *name, GPoint at, bool rim, float ux, float uy, GColor col) {
   GFont font = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
   int w = graphics_text_layout_get_content_size(name, font, GRect(0, 0, 200, 18),
                                                 GTextOverflowModeFill, GTextAlignmentLeft).w + 2;
-  // Towards the middle of the scope, so it stays clear of the corners.
-  int x = near.x > CX ? near.x - 9 - w : near.x + 9;
-  draw_text_boxed(ctx, name, font, GRect(x, near.y - 10, w, 18), GTextAlignmentLeft, col);
+  int x = at.x > CX ? at.x - 9 - w : at.x + 9, y = at.y - 10;
+  if (rim) {
+    // Straight in from the arrow, so it stays clear of the corners.
+    float in = 14 + (ux < 0 ? -ux : ux) * w / 2 + (uy < 0 ? -uy : uy) * 8;
+    x = CX + (int)(ux * (RADAR_R_MAX - in)) - w / 2;
+    y = CY + (int)(uy * (RADAR_R_MAX - in)) - 10;
+  }
+  draw_text_boxed(ctx, name, font, GRect(x, y, w, 18), GTextAlignmentLeft, col);
 }
 
 // A diamond on the scope, on a halo so it stands out from aircraft squares.
@@ -73,9 +79,8 @@ static void draw_diamond(GContext *ctx, GPoint p, GColor col) {
   graphics_fill_rect(ctx, GRect(p.x - 1, p.y - 1, 3, 3), 0, GCornerNone);
 }
 
-// An arrow on the rim, pointing out along (dx, dy) of length len.
-static GPoint draw_rim_arrow(GContext *ctx, float dx, float dy, float len, GColor col) {
-  float ux = dx / len, uy = dy / len;
+// An arrow on the rim, pointing out along the unit vector (ux, uy).
+static void draw_rim_arrow(GContext *ctx, float ux, float uy, GColor col) {
   graphics_context_set_stroke_color(ctx, col);
   graphics_context_set_stroke_width(ctx, 2);
   for (int back = 1; back <= 11; back++) {
@@ -85,7 +90,6 @@ static GPoint draw_rim_arrow(GContext *ctx, float dx, float dy, float len, GColo
       GPoint(CX + (int)(ux * r + uy * half), CY + (int)(uy * r - ux * half)));
   }
   graphics_context_set_stroke_width(ctx, 1);
-  return GPoint(CX + (int)(ux * (RADAR_R_MAX - 8)), CY + (int)(uy * (RADAR_R_MAX - 8)));
 }
 
 void people_draw(GContext *ctx) {
@@ -103,16 +107,17 @@ void people_draw(GContext *ctx) {
     // In floats: someone 300 km away would overflow map_to_screen's int32.
     float k = 10.0f * RADAR_R_MAX / (1852.0f * map_range_nm());
     float dx = (int16_t)(r[1] | (r[2] << 8)) * k, dy = -(int16_t)(r[3] | (r[4] << 8)) * k;
-    GPoint at;
     if (dx * dx + dy * dy <= (float)(RADAR_R_MAX - 6) * (RADAR_R_MAX - 6)) {
-      at = GPoint(CX + (int)dx, CY + (int)dy);
+      GPoint at = GPoint(CX + (int)dx, CY + (int)dy);
       draw_diamond(ctx, at, col);
+      draw_name(ctx, name, at, false, 0, 0, col);
     } else {
       // Integer square root of a length kept in range by scaling first.
       float big = (dx < 0 ? -dx : dx) > (dy < 0 ? -dy : dy) ? (dx < 0 ? -dx : dx) : (dy < 0 ? -dy : dy);
       float sx = dx / big * 1000, sy = dy / big * 1000;
-      at = draw_rim_arrow(ctx, sx, sy, isqrt32((int32_t)(sx * sx + sy * sy)), col);
+      float len = isqrt32((int32_t)(sx * sx + sy * sy));
+      draw_rim_arrow(ctx, sx / len, sy / len, col);
+      draw_name(ctx, name, GPoint(0, 0), true, sx / len, sy / len, col);
     }
-    draw_name(ctx, name, at, col);
   }
 }
