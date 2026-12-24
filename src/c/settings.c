@@ -7,6 +7,7 @@
 #define PERSIST_KEY_STEPS_GOAL  12
 #define PERSIST_KEY_DARK_MODE   13
 #define PERSIST_KEY_HIDE_HANDS  14
+#define PERSIST_KEY_HIDE_TOWN   15
 #define PERSIST_KEY_WX_TEMP     20
 #define PERSIST_KEY_WX_COND     21
 #define PERSIST_KEY_WX_CITY     22
@@ -27,6 +28,7 @@ void settings_load(void) {
   if (persist_exists(PERSIST_KEY_STEPS_GOAL)) g_state.steps_goal = persist_read_int(PERSIST_KEY_STEPS_GOAL);
   g_state.dark_mode  = persist_read_bool(PERSIST_KEY_DARK_MODE);
   g_state.hide_hands = persist_read_bool(PERSIST_KEY_HIDE_HANDS);
+  g_state.hide_town  = persist_read_bool(PERSIST_KEY_HIDE_TOWN);
   sanitize();
 
   snprintf(g_state.conditions, sizeof(g_state.conditions), "WX --");
@@ -63,6 +65,7 @@ bool settings_update_from_dict(DictionaryIterator *iter) {
   if ((t = dict_find(iter, MESSAGE_KEY_STEPS_GOAL)))  { g_state.steps_goal = tuple_int(t);            settings_changed = true; }
   if ((t = dict_find(iter, MESSAGE_KEY_DARK_MODE)))   { g_state.dark_mode  = tuple_int(t) != 0;       settings_changed = true; }
   if ((t = dict_find(iter, MESSAGE_KEY_HIDE_HANDS)))  { g_state.hide_hands = tuple_int(t) != 0;       settings_changed = true; }
+  if ((t = dict_find(iter, MESSAGE_KEY_HIDE_TOWN)))   { g_state.hide_town  = tuple_int(t) != 0;       settings_changed = true; }
   if (settings_changed) {
     sanitize();
     persist_write_int(PERSIST_KEY_SWEEP_MODE, (int)g_state.sweep_mode);
@@ -70,6 +73,7 @@ bool settings_update_from_dict(DictionaryIterator *iter) {
     persist_write_int(PERSIST_KEY_STEPS_GOAL, g_state.steps_goal);
     persist_write_bool(PERSIST_KEY_DARK_MODE, g_state.dark_mode);
     persist_write_bool(PERSIST_KEY_HIDE_HANDS, g_state.hide_hands);
+    persist_write_bool(PERSIST_KEY_HIDE_TOWN, g_state.hide_town);
     changed = true;
   }
 

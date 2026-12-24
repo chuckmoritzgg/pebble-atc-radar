@@ -1,0 +1,229 @@
+// slots.c
+#include "slots.h"
+#include "draw.h"
+#include "layout.h"
+#include "people.h"
+#include "state.h"
+
+#define PERSIST_KEY_SLOT_KINDS 50
+#define PERSIST_KEY_SLOT_TEXT  51    // 51..54
+#define LABEL_SIZE 16
+#define VALUE_SIZE 24
+
+typedef struct {
+  char     label[LABEL_SIZE];
+  char     value[VALUE_SIZE];
+  uint32_t time;                     // when the reading was taken, 0 if unknown
+} SlotText;
+
+static uint8_t  s_kind[SLOT_COUNT] = { SLOT_STEPS, SLOT_HR, SLOT_UTC, SLOT_WX };
+static SlotText s_text[SLOT_COUNT];
+
+// Where slot 1..4 sit. label_y is the small upper line, value_y the main one.
+typedef struct {
+  int16_t x, w, label_y, value_y;
+  GTextAlignment align;
+} SlotPlace;
+
+#if defined(PBL_ROUND)
+static const SlotPlace PLACES[SLOT_COUNT] = {
+  {   2, 50, 108, 122, GTextAlignmentCenter },   // upper left
+  {   2, 50, 150, 166, GTextAlignmentCenter },   // lower left
+  { 194, 52,  98, 112, GTextAlignmentCenter },   // upper right
+  { 200, 52, 138, 154, GTextAlignmentCenter },   // lower right
+};
+#else
+static const SlotPlace PLACES[SLOT_COUNT] = {
+  {   2, 60,  64,  79, GTextAlignmentLeft  },    // top left
+  { 138, 60,  64,  79, GTextAlignmentRight },    // top right
+  {   2, 68, 186, 202, GTextAlignmentLeft  },    // bottom left
+  { 130, 68, 186, 202, GTextAlignmentRight },    // bottom right
+};
+#endif
+
+static SlotKind kind_from_text(const char *s) {
+  if (!strcmp(s, "off"))   return SLOT_OFF;
+  if (!strcmp(s, "steps")) return SLOT_STEPS;
+  if (!strcmp(s, "hr"))    return SLOT_HR;
+  if (!strcmp(s, "utc"))   return SLOT_UTC;
+  if (!strcmp(s, "wx"))    return SLOT_WX;
+  if (!strcmp(s, "p1"))    return SLOT_PERSON_1;
+  if (!strcmp(s, "p2"))    return SLOT_PERSON_2;
+  return SLOT_PLUGIN;
+}
+
+void slots_load(void) {
+  uint8_t kinds[SLOT_COUNT];
+  if (persist_read_data(PERSIST_KEY_SLOT_KINDS, kinds, sizeof(kinds)) == (int)sizeof(kinds)) {
+    for (int i = 0; i < SLOT_COUNT; i++) if (kinds[i] <= SLOT_PERSON_2) s_kind[i] = kinds[i];
+  }
+  for (int i = 0; i < SLOT_COUNT; i++) {
+    if (persist_read_data(PERSIST_KEY_SLOT_TEXT + i, &s_text[i], sizeof(SlotText)) != (int)sizeof(SlotText))
+      memset(&s_text[i], 0, sizeof(SlotText));
+    s_text[i].label[LABEL_SIZE - 1] = '\0';
+    s_text[i].value[VALUE_SIZE - 1] = '\0';
+  }
+}
+
+void slots_save(void) {
+  for (int i = 0; i < SLOT_COUNT; i++) {
+    if (s_kind[i] >= SLOT_PLUGIN) persist_write_data(PERSIST_KEY_SLOT_TEXT + i, &s_text[i], sizeof(SlotText));
+    else if (persist_exists(PERSIST_KEY_SLOT_TEXT + i)) persist_delete(PERSIST_KEY_SLOT_TEXT + i);
+  }
+}
+
+static void copy_text(char *dst, size_t size, const Tuple *t) {
+  if (!t || t->type != TUPLE_CSTRING) return;
+  strncpy(dst, t->value->cstring, size - 1);
+  dst[size - 1] = '\0';
+}
+
+bool slots_update_from_dict(DictionaryIterator *iter) {
+  const uint32_t setting[SLOT_COUNT] = {
+    MESSAGE_KEY_SLOT_1, MESSAGE_KEY_SLOT_2, MESSAGE_KEY_SLOT_3, MESSAGE_KEY_SLOT_4
+  };
+  bool changed = false;
+  for (int i = 0; i < SLOT_COUNT; i++) {
+    Tuple *t = dict_find(iter, setting[i]);
+    if (!t || t->type != TUPLE_CSTRING) continue;
+    s_kind[i] = kind_from_text(t->value->cstring);
+    changed = true;
+  }
+  if (changed) persist_write_data(PERSIST_KEY_SLOT_KINDS, s_kind, sizeof(s_kind));
+
+  Tuple *t = dict_find(iter, MESSAGE_KEY_COMP_SLOT);
+  if (t) {
+    int slot = (int)t->value->int32;
+    if (slot >= 0 && slot < SLOT_COUNT) {
+      copy_text(s_text[slot].label, LABEL_SIZE, dict_find(iter, MESSAGE_KEY_COMP_LABEL));
+      copy_text(s_text[slot].value, VALUE_SIZE, dict_find(iter, MESSAGE_KEY_COMP_VALUE));
+      Tuple *when = dict_find(iter, MESSAGE_KEY_COMP_TIME);
+      s_text[slot].time = when ? when->value->uint32 : 0;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+// ── Drawing ─────────────────────────────────────────────────────────────────
+static int text_width(const char *s, GFont font) {
+  return graphics_text_layout_get_content_size(s, font, GRect(0, 0, 400, 30),
+                                               GTextOverflowModeFill, GTextAlignmentLeft).w;
+}
+
+// One line of text in the slot: in the big font if it fits, else the small
+// one, else cut short.
+static void draw_line_fit(GContext *ctx, const SlotPlace *p, const char *text, bool big, int y, GColor col) {
+  char s[VALUE_SIZE];
+  strncpy(s, text, sizeof(s) - 1);
+  s[sizeof(s) - 1] = '\0';
+  GFont small = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
+  GFont font  = big ? fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD) : small;
+  if (big && text_width(s, font) > p->w) { font = small; y += 3; }
+  size_t n = strlen(s);
+  while (n > 1 && text_width(s, font) > p->w) {
+    do { n--; } while (n > 1 && ((uint8_t)s[n] & 0xC0) == 0x80);   // whole UTF-8 characters
+    s[n] = '\0';
+  }
+  // Two px of slack, so rounding never wraps the line.
+  int slack = p->align == GTextAlignmentLeft ? 0 : (p->align == GTextAlignmentRight ? 2 : 1);
+  draw_text_boxed(ctx, s, font, GRect(p->x - slack, y, p->w + 2, font == small ? 18 : 22), p->align, col);
+}
+
+static void draw_steps(GContext *ctx, const SlotPlace *p) {
+  char buf[12];
+  if (g_state.steps >= 1000) snprintf(buf, sizeof(buf), "%d.%dk", g_state.steps / 1000, (g_state.steps % 1000) / 100);
+  else                       snprintf(buf, sizeof(buf), "%d", g_state.steps);
+  int x = p->x + 2;
+  if (p->align == GTextAlignmentCenter)     x = p->x + p->w / 2 - 7;
+  else if (p->align == GTextAlignmentRight) x = p->x + p->w - 15;
+#if defined(PBL_ROUND)
+  int y = p->value_y - 10;
+#else
+  int y = p->value_y - 8;
+#endif
+  draw_steps_icon(ctx, x, y, TH_FG);
+  draw_line_fit(ctx, p, buf, true, p->value_y,
+                g_state.steps >= g_state.steps_goal ? THEME(GColorIslamicGreen, GColorGreen) : TH_FG);
+}
+
+static void draw_hr(GContext *ctx, const SlotPlace *p) {
+  char buf[12];
+  if (g_state.hr > 0) snprintf(buf, sizeof(buf), "%d", g_state.hr);
+  else                snprintf(buf, sizeof(buf), "--");
+#if defined(PBL_ROUND)
+  draw_line_fit(ctx, p, "\u2764", true, p->label_y, HAND_HR_COL);
+  draw_line_fit(ctx, p, buf, true, p->value_y, TH_FG);
+#else
+  // Heart and number share a line, which leaves room for the town above.
+  SlotPlace heart = *p, num = *p;
+  heart.w = 18;
+  num.w = 40;
+  if (p->align == GTextAlignmentRight) { heart.x = p->x + p->w - 18; num.x = p->x + p->w - 58; }
+  else                                 { num.x = p->x + 18; }
+  draw_line_fit(ctx, &heart, "\u2764", true, p->value_y, HAND_HR_COL);
+  draw_line_fit(ctx, &num, buf, true, p->value_y, TH_FG);
+#endif
+}
+
+static void draw_utc(GContext *ctx, const SlotPlace *p) {
+  char buf[12] = "--:--";
+  time_t now = time(NULL);
+  struct tm *utc = gmtime(&now);
+  if (utc) snprintf(buf, sizeof(buf), "%02d:%02d", utc->tm_hour, utc->tm_min);
+#if defined(PBL_ROUND)
+  int time_y = p->label_y - 2, label_y = p->value_y + 2;    // time first, as on the big clock
+#else
+  int time_y = p->value_y, label_y = p->label_y;
+#endif
+  draw_line_fit(ctx, p, "UTC", false, label_y, THEME(GColorDarkGreen, GColorGreen));
+  draw_text_boxed(ctx, buf, fonts_get_system_font(FONT_KEY_LECO_20_BOLD_NUMBERS),
+                  GRect(p->x, time_y, p->w, 20), p->align, TH_FG);
+}
+
+static void draw_wx(GContext *ctx, const SlotPlace *p) {
+  char buf[12];
+  if (g_state.wx_valid) {
+    snprintf(buf, sizeof(buf), "%d°C", g_state.temp_c);
+#if defined(PBL_ROUND)
+    int y = p->label_y - 4;
+#else
+    int y = p->value_y - (p->value_y < CY ? 16 : 20);   // the date is close above the top corners
+#endif
+    draw_line_fit(ctx, p, buf, true, y, TH_FG);
+  }
+  draw_line_fit(ctx, p, g_state.conditions, true, p->value_y, TH_FG);
+}
+
+static void draw_text_slot(GContext *ctx, const SlotPlace *p, const SlotText *t, SlotKind kind) {
+  bool person = kind != SLOT_PLUGIN;
+  GColor label_col = person ? people_color(kind - SLOT_PERSON_1) : THEME(GColorDarkGreen, GColorGreen);
+  bool old = person && t->time && people_is_old(t->time);
+  draw_line_fit(ctx, p, t->label, false, p->label_y, label_col);
+  draw_line_fit(ctx, p, t->value[0] ? t->value : "--", true, p->value_y, old ? TH_DIM : TH_FG);
+}
+
+void slots_draw(GContext *ctx) {
+  for (int i = 0; i < SLOT_COUNT; i++) {
+    const SlotPlace *p = &PLACES[i];
+    switch (s_kind[i]) {
+      case SLOT_OFF:   break;
+      case SLOT_STEPS: draw_steps(ctx, p); break;
+      case SLOT_HR:    draw_hr(ctx, p);    break;
+      case SLOT_UTC:   draw_utc(ctx, p);   break;
+      case SLOT_WX:    draw_wx(ctx, p);    break;
+      default:         draw_text_slot(ctx, p, &s_text[i], (SlotKind)s_kind[i]); break;
+    }
+  }
+
+  if (g_state.hide_town) return;
+#if defined(PBL_ROUND)
+  draw_text_boxed(ctx, g_state.city, fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD), GRect(196, 176, 54, 18),
+                  GTextAlignmentCenter, THEME(GColorDarkGreen, GColorGreen));
+#else
+  // The town uses the upper line of the top right corner, when that is free.
+  if (s_kind[1] == SLOT_HR || s_kind[1] == SLOT_OFF)
+    draw_text_boxed(ctx, g_state.city, fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD), GRect(130, 64, 68, 18),
+                    GTextAlignmentRight, THEME(GColorDarkGreen, GColorGreen));
+#endif
+}

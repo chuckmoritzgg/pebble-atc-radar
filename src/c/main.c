@@ -2,16 +2,18 @@
 //
 //   bg layer     rivers
 //   rwy layer    runways of the nearest aerodrome and its neighbours
-//   scope layer  range rings and aircraft targets
+//   scope layer  range rings, aircraft targets and shared locations
 //   blip layer   hour and minute hands as radar blips, with their labels
 //   sweep layer  the radar sweep, over everything on the scope
-//   hud layer    clock, ICAO, date, battery, Bluetooth, steps, heart rate,
-//                weather, UTC: on white boxes, in front of the scope
+//   hud layer    clock, ICAO, date, battery, Bluetooth and the four
+//                configurable slots: on boxes, in front of the scope
 #include <pebble.h>
 #include "hud.h"
 #include "map.h"
+#include "people.h"
 #include "radar.h"
 #include "settings.h"
+#include "slots.h"
 #include "state.h"
 
 AppState g_state;
@@ -144,6 +146,8 @@ static void health_handler(HealthEventType event, void *ctx) {
 static void inbox_handler(DictionaryIterator *iter, void *ctx) {
   bool settings_changed = settings_update_from_dict(iter);
   bool map_changed      = map_update_from_dict(iter);
+  if (people_update_from_dict(iter)) layer_mark_dirty(s_scope_layer);
+  if (slots_update_from_dict(iter))  layer_mark_dirty(s_hud_layer);
   if (radar_update_traffic(iter)) layer_mark_dirty(s_scope_layer);
   if (settings_changed) apply_settings();
   if (settings_changed || map_changed) mark_all_dirty();
@@ -160,7 +164,7 @@ static void bg_layer_draw(Layer *layer, GContext *ctx) {
   map_draw_rivers(ctx);
 }
 static void rwy_layer_draw(Layer *layer, GContext *ctx)   { map_draw_runways(ctx); }
-static void scope_layer_draw(Layer *layer, GContext *ctx) { radar_draw_scope(ctx); }
+static void scope_layer_draw(Layer *layer, GContext *ctx) { radar_draw_scope(ctx); people_draw(ctx); }
 static void blip_layer_draw(Layer *layer, GContext *ctx) {
   if (g_state.hide_hands) return;
   radar_draw_hands(ctx);
@@ -213,6 +217,8 @@ static void window_unload(Window *win) {
 static void init(void) {
   settings_load();
   map_load();
+  slots_load();
+  people_load();
   hud_init();
 
   s_window = window_create();
@@ -236,16 +242,19 @@ static void init(void) {
 #endif
 
   // The phone sends the map in two messages (airport and runways; rivers
-  // and neighbouring airports), each under 1 KB.
+  // and neighbouring airports), each under 1 KB. The settings page sends all
+  // settings at once, with a plugin reading's name for each slot.
   app_message_register_inbox_received(inbox_handler);
   app_message_register_inbox_dropped(inbox_dropped_handler);
   uint32_t inbox = app_message_inbox_size_maximum();
-  if (inbox > 1024) inbox = 1024;
+  if (inbox > 2048) inbox = 2048;
   app_message_open(inbox, 64);
   request_traffic();
 }
 
 static void deinit(void) {
+  slots_save();
+  people_save();
   tick_timer_service_unsubscribe();
   accel_tap_service_unsubscribe();
   if (s_live_timer) app_timer_cancel(s_live_timer);

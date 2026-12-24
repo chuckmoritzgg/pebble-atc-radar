@@ -23,6 +23,7 @@ var SCOPE_RADIUS_PX  = 90;                // RADAR_R_MAX in src/c/layout.h
 
 var lastError = '';
 var lookupRunning = false;
+var mapListener = null;
 
 function sendStatus(text) {
   var dict = {};
@@ -178,6 +179,7 @@ function update(pos, force) {
     saveCache(entry);
     sendMap(entry.map);
     sendStatus('');
+    if (mapListener) mapListener();
   }
   var bundled = airports.runways(ad);
   if (bundled.length) {
@@ -194,7 +196,11 @@ function resendCached() {
   if (map) sendMap(map);
 }
 
+// fn runs after the map has been rebuilt (another airport or range).
+function onMap(fn) { mapListener = fn; }
+
 module.exports = {
+  onMap: onMap,
   update: update, resendCached: resendCached, sendStatus: sendStatus,
   currentMap: currentMap, buildMap: buildMap
 };

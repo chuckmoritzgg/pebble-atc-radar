@@ -7,6 +7,10 @@ function rangeSetting(v) {
   return isNaN(n) || n < 0 ? DEFAULT_RANGE_NM : n;
 }
 
+// Slot defaults: the readouts the watchface always had.
+var DEFAULT_SLOTS = ['steps', 'hr', 'utc', 'wx'];
+var DISTANCE_UNITS = ['km', 'nm', 'mi'];
+
 function get() {
   var raw = {};
   try { raw = JSON.parse(localStorage.getItem('clay-settings')) || {}; } catch (e) {}
@@ -14,12 +18,21 @@ function get() {
     var v = raw[k];
     return v && typeof v === 'object' && v.value !== undefined ? v.value : v;
   }
+  function choice(k, fallback) {
+    var v = val(k);
+    return typeof v === 'string' && v ? v : fallback;
+  }
+  var unit = val('DISTANCE_UNIT'), show = val('SHOW_PEOPLE');
   var types = val('AIRPORT_TYPES');
   return {
     airportTypes: types === 'L' ? 'L' : 'LM',
     rangeNm: rangeSetting(val('RADAR_RANGE')),           // 0 = fit the runways
-    sweepMode: parseInt(val('SWEEP_MODE'), 10)
+    sweepMode: parseInt(val('SWEEP_MODE'), 10),
+    slots: DEFAULT_SLOTS.map(function(d, i) { return choice('SLOT_' + (i + 1), d); }),
+    people: [choice('PERSON_1', 'auto'), choice('PERSON_2', 'auto')],   // auto, off or an id
+    showPeople: show === undefined || show === null ? true : !!show,
+    distanceUnit: DISTANCE_UNITS.indexOf(unit) !== -1 ? unit : 'km'
   };
 }
 
-module.exports = { get: get, rangeSetting: rangeSetting, DEFAULT_RANGE_NM: DEFAULT_RANGE_NM };
+module.exports = { get: get, rangeSetting: rangeSetting, DEFAULT_SLOTS: DEFAULT_SLOTS, DEFAULT_RANGE_NM: DEFAULT_RANGE_NM };

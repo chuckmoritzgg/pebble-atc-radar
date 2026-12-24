@@ -22,6 +22,7 @@ typedef struct {
   int       steps_goal;
   bool      dark_mode;   // black scope, light ink
   bool      hide_hands;  // no hour and minute blips
+  bool      hide_town;
 
   // Live traffic: fetched every LIVE_REFRESH_MS until this time. In
   // SWEEP_ON_FLICK mode the sweep runs until then too.
