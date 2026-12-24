@@ -1,0 +1,25 @@
+Your watch as an approach radar scope. ATC Radar centres on the airport nearest to you, draws its real runways and the rivers around it, and shows the aircraft flying there right now.
+
+LIVE TRAFFIC
+Flick your wrist and the scope goes live for one minute: real aircraft with callsign and track, refreshed every 10 seconds. Between flicks it stops asking for traffic to save battery.
+
+THE TIME, TWICE
+A big digital clock in B612, the typeface designed for Airbus cockpits. On the scope, two radar blips are the hour and minute hands: DLH10 and KLM35 read 10:35.
+
+MAKE IT YOURS
+- Ten places for complications: steps, heart rate, UTC, weather, next watch alarm, or readings from your Pebble plugins
+- Radar in a circle or across the whole screen
+- Light or dark mode
+- Range of 5, 10, 20 or 40 NM, or fitted to the runways
+- Hands, town name and sweep can be turned off
+
+WHERE YOUR PEOPLE ARE
+With the Location Sharing plugin, two people who share their location with you appear on the scope, with their saved place or address below it. Optional, and names can be hidden. The plugin needs a Google sign-in.
+
+SILENT WATCH
+During Quiet Time an orange STBY badge shows, like a transponder on standby.
+
+GOOD TO KNOW
+For Pebble Time 2 and Pebble Round 2. Needs location access and a connected phone; the watchface itself needs no account. Not for navigation.
+
+Traffic: adsb.fi and adsb.lol. Airports: OurAirports. Rivers: Natural Earth. Town names: OpenStreetMap.

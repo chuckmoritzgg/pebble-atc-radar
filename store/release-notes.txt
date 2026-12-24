@@ -1,0 +1,5 @@
+- Ten configurable places for complications, including plugin readings
+- Next watch alarm as a complication
+- Location sharing for two people (needs the Location Sharing plugin)
+- Optional full-screen radar
+- The airport code no longer covers the clock
