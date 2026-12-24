@@ -15,7 +15,7 @@ Platforms: **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).
 - **Runways** with centre lines, extended centre lines out to 10 NM and designators
   (e.g. 05R / 23L) in small grey type placed so they never overlap, to scale;
   when zoomed out the airport keeps a minimum size.
-- **Range rings**. 5 NM by default; set it to Auto (fits the runways), 10, 20
+- **One range circle**. 5 NM by default; set it to Auto (fits the runways), 10, 20
   or 40 NM in the settings.
 - **Rivers** near the airport, a smooth rough outline in blue, clipped to the scope.
 - **Neighbouring airports** inside the scope, in grey with their ICAO code.
@@ -29,11 +29,23 @@ Platforms: **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).
   parked aircraft and airport vehicles) is left off. The sweep runs always,
   never, or while the traffic is live after a wrist flick (the default, to save
   battery).
+- **Full-screen radar** (settings): the map fills the screen behind the clock
+  instead of a circle.
 - **Dark mode** (settings): a black scope with light text and lines.
 - **Quiet Time**: an orange `STBY` pill (a transponder on standby) shows
   below the scope while the watch is silenced.
-- Local time and date, UTC, battery, Bluetooth, steps (green once the daily
-  goal is reached), heart rate, weather and town.
+- **Complications**: four corners and six extra places, each set in the
+  settings to the next alarm on the watch, steps (green once
+  the daily goal is reached), heart rate, UTC, weather, a person, one of the
+  complications chosen in the Pebble app, or any reading of an installed
+  [Pebble plugin](https://developer.repebble.com/guides/plugins/preview/).
+- **Two people who share their location with you**: a diamond on the scope, or
+  an arrow on the rim when they are outside its range. A corner set to a person
+  shows their saved place (e.g. Home), or the street or the distance. Two lines
+  at the bottom show the place or the address in full. Radar markers and
+  address lines can each be turned off, and names hidden. Positions
+  older than 45 minutes are dimmed, and leave the scope after a day.
+- Local time and date, battery, Bluetooth and town.
 
 ## Where the data comes from
 
@@ -57,6 +69,14 @@ All lookups run on the phone (PebbleKit JS) and need no API keys.
   paused as long as it asks. If both fail, the scope shows each feed's error,
   e.g. `ADSB NET` or `FI 429 LOL TO`. A feed is paused only after three
   failures in a row (or as long as a 429 asks).
+- **Shared locations**: the
+  [Location Sharing](https://github.com/coredevices/pebble-apps/tree/main/location-sharing)
+  plugin (`people/location`), which reads Google Maps location sharing.
+  Install it from the Pebble app store, turn plugins on in the Pebble app and
+  sign in to Google there. The location sharing settings show up only once it
+  is installed. The watchface never sees the sign-in, and sends the
+  positions only to the watch. The plugin sets how often it refreshes (about
+  once a minute); the watch gets a message only when something changed.
 - **Town name**: OpenStreetMap Nominatim.
 
 Rivers from Natural Earth (public domain). Traffic data from adsb.fi and adsb.lol.
@@ -64,8 +84,8 @@ Rivers from Natural Earth (public domain). Traffic data from adsb.fi and adsb.lo
 ## Settings
 
 Open the watchface's settings in the Pebble app to choose large or medium
-airports, the radar range, dark mode, hiding the hands, the sweep mode and
-your daily step goal. (Watchfaces do not get
+airports, the radar range, dark mode, hiding the hands or the town, what each
+corner shows, the two people, the sweep mode and your daily step goal. (Watchfaces do not get
 button presses, so there is no on-watch menu.)
 
 ## Code layout
@@ -75,7 +95,9 @@ button presses, so there is no on-watch menu.)
 | `src/c/main.c` | Window, layers, system events, AppMessage inbox |
 | `src/c/map.c` | Decodes, stores and draws the airport map (runways, rivers) |
 | `src/c/radar.c` | Range rings, sweep, live traffic targets, clock hands |
-| `src/c/hud.c` | ICAO code, time, date and the status corners |
+| `src/c/people.c` | Shared locations on the scope |
+| `src/c/hud.c` | ICAO code, time, date, battery and Bluetooth |
+| `src/c/slots.c` | The configurable places |
 | `src/c/settings.c` | Settings and last weather, kept in persistent storage |
 | `src/c/draw.c` | Dithered lines and fills, status icons |
 | `src/pkjs/index.js` | Phone entry point |
@@ -85,6 +107,8 @@ button presses, so there is no on-watch menu.)
 | `src/pkjs/traffic.js` | Live ADS-B traffic for the sweep |
 | `src/pkjs/geo.js` | Projection, runway extraction, river clipping, byte encoding |
 | `src/pkjs/weather.js` | Weather plugin subscription, Open-Meteo fallback |
+| `src/pkjs/complications.js` | Plugin subscriptions that fill the corners |
+| `src/pkjs/people.js` | Picks the two people; distances, scope positions |
 | `src/pkjs/config.js` | Settings page (Clay) |
 
 The map travels to the watch as compact byte arrays; the format is described
@@ -96,7 +120,7 @@ at the top of `src/c/map.c`.
 uv tool install pebble-tool --python 3.13
 pebble sdk install latest
 pebble build
-node test/geo.test.js   # phone-side logic
+node test/geo.test.js && node test/complications.test.js   # phone-side logic
 ```
 
 The GitHub Actions workflow runs the tests and the build on every pull request

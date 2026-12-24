@@ -16,7 +16,7 @@ jobs:
           node-version: 22
 
       - name: Test phone-side logic
-        run: node test/geo.test.js
+        run: node test/geo.test.js && node test/complications.test.js
 
       - uses: astral-sh/setup-uv@v6
 

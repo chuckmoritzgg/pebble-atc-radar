@@ -1,6 +1,6 @@
 // hud.h — the big digital clock, ICAO code and date (drawn under the scope),
-// and the status readouts: battery, Bluetooth, steps, heart rate, weather and
-// UTC (drawn on top).
+// and the status readouts: battery, Bluetooth and the four slots (slots.h),
+// drawn on top.
 #pragma once
 #include <pebble.h>
 

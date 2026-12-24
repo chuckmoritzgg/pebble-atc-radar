@@ -7,7 +7,7 @@ var messaging = require('./messaging');
 var CITY_CACHE_KEY = 'atc-radar-city-v1';
 
 // callback({ lat, lon }) or callback(null) when there is no fix.
-function getPosition(callback) {
+function getPosition(callback, maxAgeMs) {
   if (!navigator.geolocation) { callback(null); return; }
   navigator.geolocation.getCurrentPosition(function(pos) {
     callback({ lat: pos.coords.latitude, lon: pos.coords.longitude });
@@ -17,7 +17,7 @@ function getPosition(callback) {
   }, {
     enableHighAccuracy: false,
     timeout: 15000,
-    maximumAge: 30 * 60 * 1000
+    maximumAge: maxAgeMs || 30 * 60 * 1000
   });
 }
 

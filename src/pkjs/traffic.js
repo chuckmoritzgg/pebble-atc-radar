@@ -13,6 +13,7 @@
 var keys = require('message_keys');
 var geo = require('./geo');
 var messaging = require('./messaging');
+var settings = require('./settings');
 
 // Feeds in order. airplanes.live closed its API to non-feeders (403) in
 // 2026, and adsb.lol now allows 500 requests a day per address, so adsb.fi
@@ -23,6 +24,7 @@ var FEEDS = [
   { name: 'FI',  url: function(lat, lon, nm) { return 'https://opendata.adsb.fi/api/v3/lat/' + lat + '/lon/' + lon + '/dist/' + nm; } },
   { name: 'LOL', url: function(lat, lon, nm) { return 'https://api.adsb.lol/v2/point/' + lat + '/' + lon + '/' + nm; } }
 ];
+var FULL_RADAR_REACH = 1.4;    // a full-screen radar shows more than its range
 var MAX_TARGETS = 20;
 var MIN_INTERVAL_MS = 8000;    // never ask more often than this (watch asks every 10 s)
 var running = 0;            // start time of the running lookup, 0 if none
@@ -110,9 +112,9 @@ function onGround(a) {
 }
 
 // aircraft: readsb-style records. Returns the TRAFFIC byte array.
-function encode(aircraft, map) {
+function encode(aircraft, map, reach) {
   var project = geo.projector(map.lat, map.lon);
-  var limit = map.rangeNm * geo.M_PER_NM * 1.05;
+  var limit = map.rangeNm * geo.M_PER_NM * 1.05 * (reach || 1);
   var list = [];
   (aircraft || []).forEach(function(a) {
     if (typeof a.lat !== 'number' || typeof a.lon !== 'number') return;
@@ -164,12 +166,13 @@ function request(map) {
   if (running && Date.now() - running < 30000) return;
   if (Date.now() - lastFetch < MIN_INTERVAL_MS) return;
   running = lastFetch = Date.now();
-  var radius = Math.min(250, Math.max(5, Math.ceil(map.rangeNm * 1.1)));
+  var reach = settings.get().fullRadar ? FULL_RADAR_REACH : 1;
+  var radius = Math.min(250, Math.max(5, Math.ceil(map.rangeNm * 1.1 * reach)));
   fetchFeed(0, map.lat, map.lon, radius, function(aircraft, errors) {
     running = 0;
     if (!aircraft) { status(errorText(errors)); return; }
     var dict = {};
-    dict[keys.TRAFFIC] = encode(aircraft, map);
+    dict[keys.TRAFFIC] = encode(aircraft, map, reach);
     console.log('Traffic: ' + aircraft.length + ' aircraft, ' + dict[keys.TRAFFIC][0] + ' in the scope');
     messaging.send(dict);
     status('');

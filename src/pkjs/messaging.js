@@ -22,7 +22,10 @@ function pump() {
     }
     item.tries++;
     console.log('AppMessage failed (' + item.tries + '): ' + err);
-    if (item.tries >= 3) queue.shift();
+    if (item.tries >= 3) {
+      queue.shift();
+      if (item.onFail) item.onFail();
+    }
     setTimeout(pump, 1000);
   }
   var timer = setTimeout(function() { settle(false, 'no answer'); }, SEND_TIMEOUT_MS);
@@ -34,8 +37,9 @@ function pump() {
   }
 }
 
-function send(dict) {
-  queue.push({ dict: dict, tries: 0 });
+// onFail (optional) runs when the message is given up.
+function send(dict, onFail) {
+  queue.push({ dict: dict, tries: 0, onFail: onFail });
   pump();
 }
 
