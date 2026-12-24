@@ -25,6 +25,7 @@ function buildConfig() {
     round: !!watch && watch.platform === 'gabbro',
     plugins: complications.pluginOptions(),
     people: complications.cachedPeople(),
+    sharing: complications.sharingInstalled(),
     current: settings.get()
   });
 }
@@ -32,6 +33,8 @@ Pebble.addEventListener('showConfiguration', function() {
   try { clay.config = buildConfig(); }
   catch (e) { console.log('Settings page lists: ' + e.message); }
 });
+var storedBefore = {};
+Pebble.addEventListener('webviewclosed', function() { storedBefore = settings.stored(); });
 var clay = new Clay(config.build());
 
 var POSITION_CHECK_MS = 10 * 60 * 1000;
@@ -64,6 +67,7 @@ Pebble.addEventListener('appmessage', function(e) {
 // Slots, range or airport type may have changed: start again once Clay has
 // stored the new values.
 Pebble.addEventListener('webviewclosed', function() {
+  settings.keepSharing(storedBefore);
   setTimeout(function() {
     complications.start();
     checkPosition(true);

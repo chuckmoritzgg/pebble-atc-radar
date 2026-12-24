@@ -43,4 +43,21 @@ function get() {
   };
 }
 
-module.exports = { get: get, rangeSetting: rangeSetting, DEFAULT_SLOTS: DEFAULT_SLOTS, DEFAULT_RANGE_NM: DEFAULT_RANGE_NM };
+function stored() {
+  try { return JSON.parse(localStorage.getItem('clay-settings')) || {}; } catch (e) { return {}; }
+}
+
+// Clay stores only what was on the page. Puts back the location sharing
+// choices from before, for when that section was hidden.
+var SHARING_KEYS = ['PERSON_1', 'PERSON_2', 'ADDRESS_LINES', 'HIDE_NAMES', 'SHOW_PEOPLE', 'PERSON_SHOWS', 'DISTANCE_UNIT'];
+function keepSharing(before) {
+  var now = stored(), changed = false;
+  SHARING_KEYS.forEach(function(k) {
+    if (now[k] !== undefined || before[k] === undefined) return;
+    now[k] = before[k];
+    changed = true;
+  });
+  if (changed) localStorage.setItem('clay-settings', JSON.stringify(now));
+}
+
+module.exports = { get: get, stored: stored, keepSharing: keepSharing, rangeSetting: rangeSetting, DEFAULT_SLOTS: DEFAULT_SLOTS, DEFAULT_RANGE_NM: DEFAULT_RANGE_NM };

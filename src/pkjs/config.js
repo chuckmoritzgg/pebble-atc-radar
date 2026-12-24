@@ -24,6 +24,11 @@ function keep(options, value, label) {
   return found || !value ? options : options.concat([{ label: label, value: value }]);
 }
 
+function missingLabel(choice) {
+  if (choice === 'p1' || choice === 'p2') return 'Person ' + choice.charAt(1) + ' (plugin missing)';
+  return clean(String(choice).replace(/^x:/, ''));
+}
+
 function complicationsSection(ctx) {
   var options = [
     { label: 'Nothing', value: 'off' },
@@ -32,14 +37,16 @@ function complicationsSection(ctx) {
     { label: 'UTC time', value: 'utc' },
     { label: 'Weather', value: 'wx' },
     { label: 'Next alarm on the watch', value: 'alarm' },
-    { label: 'Location sharing', value: [
-      { label: 'Person 1', value: 'p1' },
-      { label: 'Person 2', value: 'p2' }
-    ] },
     { label: 'Chosen in the Pebble app', value: [0, 1, 2, 3, 4].map(function(n) {
       return { label: 'Pebble complication ' + (n + 1), value: 'pref:' + n };
     }) }
   ];
+  if (ctx.sharing) {
+    options.push({ label: 'Location sharing', value: [
+      { label: 'Person 1', value: 'p1' },
+      { label: 'Person 2', value: 'p2' }
+    ] });
+  }
   if (ctx.plugins.length) {
     options.push({ label: 'Plugins', value: ctx.plugins.map(function(o) {
       return { label: clean(o.label), value: clean(o.value) };
@@ -58,7 +65,7 @@ function complicationsSection(ctx) {
         messageKey: 'SLOT_' + (i + 1),
         label: places[i],
         defaultValue: def,
-        options: keep(options, now, clean(String(now).replace(/^x:/, '')))
+        options: keep(options, now, missingLabel(now))
       };
     }))
   };
@@ -82,7 +89,7 @@ function peopleSection(ctx) {
     type: 'section',
     items: [
       { type: 'heading', defaultValue: 'Location sharing' },
-      { type: 'text', defaultValue: 'Shows two people who share their location with you in Google Maps. Install the Location Sharing plugin from the Pebble app store and sign in there first. Automatic takes the first people the plugin finds. New names appear here after the watchface has read them once.' },
+      { type: 'text', defaultValue: 'Shows two people who share their location with you in Google Maps. Sign in to Google in the Location Sharing plugin first. Automatic takes the first people the plugin finds. New names appear here after the watchface has read them once.' },
       person(1),
       person(2),
       {
@@ -132,7 +139,7 @@ function peopleSection(ctx) {
   };
 }
 
-// ctx (all optional): round, plugins [{ label, value }], people [{ id, name }],
+// ctx (all optional): sharing (the Location Sharing plugin is installed), round, plugins [{ label, value }], people [{ id, name }],
 // current (settings.get()).
 function build(ctx) {
   ctx = ctx || {};
@@ -205,7 +212,7 @@ function build(ctx) {
       ]
     },
     complicationsSection(ctx),
-    peopleSection(ctx),
+    ctx.sharing ? peopleSection(ctx) : null,
     {
       type: 'section',
       items: [
@@ -240,7 +247,7 @@ function build(ctx) {
       ]
     },
     { type: 'submit', defaultValue: 'Save' }
-  ];
+  ].filter(Boolean);
 }
 
 module.exports = { build: build };

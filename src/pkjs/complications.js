@@ -229,6 +229,8 @@ function subscribePeople(needsPosition) {
       console.log('people/location: ' + JSON.stringify(err));
       if (sharing) return;             // keep the last known positions
       sharingError = errorText(err);
+      // Plugin removed: clear the people the watch still has.
+      if (err && err.code === 'PLUGIN_UNAVAILABLE' && !sharingInstalled()) sharing = [];
       renderPeople();
     }
   }));
@@ -267,12 +269,26 @@ function mapChanged() { if (sharing) renderPeople(); }
 // ── For the settings page ───────────────────────────────────────────────────
 var DRAWABLE = ['shortText', 'numericValue', 'timestamp', 'boolean'];
 
+function installedPlugins() {
+  var plugins = [];
+  try { plugins = Pebble.enumeratePlugins(); } catch (e) {}
+  return Array.isArray(plugins) ? plugins : [];
+}
+
+// Is a plugin installed that can tell where people are?
+function sharingInstalled() {
+  if (sharing && sharing.length) return true;      // it has answered
+  return installedPlugins().some(function(plugin) {
+    return (plugin.sources || []).some(function(source) {
+      return source.category === 'people' && (source.items || []).indexOf('location') !== -1;
+    });
+  });
+}
+
 // [{ label, value }] for every reading the installed plugins offer.
 function pluginOptions() {
-  var out = [], seen = {}, plugins = [];
-  try { plugins = Pebble.enumeratePlugins() || []; } catch (e) {}
-  if (!Array.isArray(plugins)) return out;
-  plugins.forEach(function(plugin) {
+  var out = [], seen = {};
+  installedPlugins().forEach(function(plugin) {
     (plugin.sources || []).forEach(function(source) {
       if (source.category === 'people' || source.category === 'preferences') return;
       (source.items || []).forEach(function(item) {
@@ -292,6 +308,6 @@ function pluginOptions() {
 
 module.exports = {
   start: start, setPosition: setPosition, mapChanged: mapChanged,
-  pluginOptions: pluginOptions, cachedPeople: cachedPeople,
+  pluginOptions: pluginOptions, sharingInstalled: sharingInstalled, cachedPeople: cachedPeople,
   readingText: readingText, parseReading: parseReading
 };

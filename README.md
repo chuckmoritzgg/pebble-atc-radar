@@ -73,7 +73,8 @@ All lookups run on the phone (PebbleKit JS) and need no API keys.
   [Location Sharing](https://github.com/coredevices/pebble-apps/tree/main/location-sharing)
   plugin (`people/location`), which reads Google Maps location sharing.
   Install it from the Pebble app store, turn plugins on in the Pebble app and
-  sign in to Google there. The watchface never sees the sign-in, and sends the
+  sign in to Google there. The location sharing settings show up only once it
+  is installed. The watchface never sees the sign-in, and sends the
   positions only to the watch. The plugin sets how often it refreshes (about
   once a minute); the watch gets a message only when something changed.
 - **Town name**: OpenStreetMap Nominatim.

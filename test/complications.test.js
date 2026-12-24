@@ -204,7 +204,7 @@ test('settings page lists plugins and people, and keeps a missing choice', funct
   reset({ SLOT_1: 'x:gone/thing/value', PERSON_1: '77' });
   var opts = comp.pluginOptions();
   assert.deepStrictEqual(opts, [{ label: 'stock: price', value: 'x:finance/stock/price' }]);
-  var page = config.build({ plugins: opts, people: [{ id: '5', name: '</script>$&Eve' }], current: settings.get() });
+  var page = config.build({ sharing: true, plugins: opts, people: [{ id: '5', name: '</script>$&Eve' }], current: settings.get() });
   var items = [].concat.apply([], page.map(function(s) { return s.items || []; }));
   function item(k) { return items.filter(function(i) { return i.messageKey === k; })[0]; }
   function values(k) {
@@ -217,6 +217,23 @@ test('settings page lists plugins and people, and keeps a missing choice', funct
   assert.deepStrictEqual(values('PERSON_1'), ['auto', 'off', '5', '77']);
   assert(JSON.stringify(page).indexOf('</script') === -1 && JSON.stringify(page).indexOf('$&') === -1);
   items.forEach(function(i) { if (i.messageKey) assert(KEYS[i.messageKey], i.messageKey + ' is in package.json'); });
+});
+
+test('location sharing settings need the plugin', function() {
+  reset({ SLOT_1: 'p1' });
+  assert.strictEqual(comp.sharingInstalled(), true);
+  var off = JSON.stringify(config.build({ sharing: false }));
+  ['PERSON_1', 'SHOW_PEOPLE', '"p1"', 'Location sharing'].forEach(function(t) { assert.strictEqual(off.indexOf(t), -1, t); });
+  assert(JSON.stringify(config.build({ sharing: true })).indexOf('PERSON_1') !== -1);
+  assert(JSON.stringify(config.build({ current: settings.get() })).indexOf('Person 1 (plugin missing)') !== -1);
+});
+
+test('saving without the section keeps its choices', function() {
+  reset({ PERSON_1: '77', HIDE_NAMES: true, DARK_MODE: false });
+  var before = settings.stored();
+  store['clay-settings'] = JSON.stringify({ DARK_MODE: true });       // what Clay stores
+  settings.keepSharing(before);
+  assert.deepStrictEqual(settings.stored(), { DARK_MODE: true, PERSON_1: '77', HIDE_NAMES: true });
 });
 
 test('a message that got lost goes out again', function() {
