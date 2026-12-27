@@ -24,6 +24,7 @@ typedef struct {
   bool      hide_hands;  // no hour and minute blips
   bool      hide_town;
   bool      full_radar;  // the radar fills the screen instead of a circle
+  bool      leco_clock;  // big clock in LECO instead of B612
   bool      compact;     // address lines at the bottom, so a smaller scope
 
   // Live traffic: fetched every LIVE_REFRESH_MS until this time. In

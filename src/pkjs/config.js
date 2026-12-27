@@ -189,6 +189,16 @@ function build(ctx) {
           defaultValue: false
         },
         {
+          type: 'select',
+          messageKey: 'CLOCK_FONT',
+          label: 'Clock font',
+          defaultValue: '0',
+          options: [
+            { label: 'B612 (Airbus cockpit displays)', value: '0' },
+            { label: 'LECO (classic Pebble digits)', value: '1' }
+          ]
+        },
+        {
           type: 'toggle',
           messageKey: 'HIDE_HANDS',
           label: 'Hide the hour and minute hands',

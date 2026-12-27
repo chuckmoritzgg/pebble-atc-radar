@@ -9,7 +9,8 @@ Platforms: **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).
 ## What it shows
 
 - **Big digital clock** at the top, in B612 Bold, the font Airbus designed
-  for cockpit displays (bundled as a custom font, SIL Open Font License).
+  for cockpit displays (bundled as a custom font, SIL Open Font License),
+  or in LECO, the classic Pebble digits (settings).
 - **ICAO code** of the nearest large or medium airport, under the clock
   (NO GPS until the phone has a position fix).
 - **Runways** with centre lines, extended centre lines out to 10 NM and designators
@@ -84,7 +85,7 @@ Rivers from Natural Earth (public domain). Traffic data from adsb.fi and adsb.lo
 ## Settings
 
 Open the watchface's settings in the Pebble app to choose large or medium
-airports, the radar range, dark mode, hiding the hands or the town, what each
+airports, the radar range, dark mode, the clock font, hiding the hands or the town, what each
 corner shows, the two people, the sweep mode and your daily step goal. (Watchfaces do not get
 button presses, so there is no on-watch menu.)
 

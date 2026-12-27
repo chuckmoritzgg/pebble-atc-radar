@@ -68,6 +68,7 @@
             "ADDRESS_LINES",
             "HIDE_NAMES",
             "FULL_RADAR",
+            "CLOCK_FONT",
             "PERSON_SHOWS",
             "DISTANCE_UNIT",
             "COMP_SLOT",

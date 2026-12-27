@@ -9,6 +9,7 @@
 #define PERSIST_KEY_HIDE_HANDS  14
 #define PERSIST_KEY_HIDE_TOWN   15
 #define PERSIST_KEY_FULL_RADAR  16
+#define PERSIST_KEY_LECO_CLOCK  17
 #define PERSIST_KEY_WX_TEMP     20
 #define PERSIST_KEY_WX_COND     21
 #define PERSIST_KEY_WX_CITY     22
@@ -31,6 +32,7 @@ void settings_load(void) {
   g_state.hide_hands = persist_read_bool(PERSIST_KEY_HIDE_HANDS);
   g_state.hide_town  = persist_read_bool(PERSIST_KEY_HIDE_TOWN);
   g_state.full_radar = persist_read_bool(PERSIST_KEY_FULL_RADAR);
+  g_state.leco_clock = persist_read_bool(PERSIST_KEY_LECO_CLOCK);
   sanitize();
 
   snprintf(g_state.conditions, sizeof(g_state.conditions), "WX --");
@@ -69,6 +71,7 @@ bool settings_update_from_dict(DictionaryIterator *iter) {
   if ((t = dict_find(iter, MESSAGE_KEY_HIDE_HANDS)))  { g_state.hide_hands = tuple_int(t) != 0;       settings_changed = true; }
   if ((t = dict_find(iter, MESSAGE_KEY_HIDE_TOWN)))   { g_state.hide_town  = tuple_int(t) != 0;       settings_changed = true; }
   if ((t = dict_find(iter, MESSAGE_KEY_FULL_RADAR)))  { g_state.full_radar = tuple_int(t) != 0;       settings_changed = true; }
+  if ((t = dict_find(iter, MESSAGE_KEY_CLOCK_FONT)))  { g_state.leco_clock = tuple_int(t) == 1;       settings_changed = true; }
   if (settings_changed) {
     sanitize();
     persist_write_int(PERSIST_KEY_SWEEP_MODE, (int)g_state.sweep_mode);
@@ -78,6 +81,7 @@ bool settings_update_from_dict(DictionaryIterator *iter) {
     persist_write_bool(PERSIST_KEY_HIDE_HANDS, g_state.hide_hands);
     persist_write_bool(PERSIST_KEY_HIDE_TOWN, g_state.hide_town);
     persist_write_bool(PERSIST_KEY_FULL_RADAR, g_state.full_radar);
+    persist_write_bool(PERSIST_KEY_LECO_CLOCK, g_state.leco_clock);
     changed = true;
   }
 
