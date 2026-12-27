@@ -1,4 +1,4 @@
-// people.js — the two people shown on the watchface.
+// people.js — the people shown, up to four, on the watchface.
 //
 // Reads "people/location" from the Pebble app's Location Sharing plugin
 // (coredevices/pebble-apps), which knows who shares their location with you
@@ -45,7 +45,7 @@ function parse(instance) {
   };
 }
 
-// The people for slots "Person 1" and "Person 2". Automatic takes the first
+// The people for "Person 1" to "Person 4", one per choice. Automatic takes the first
 // person sharing who is not already shown; null where there is nobody.
 function pick(people, choices) {
   function byId(id) {

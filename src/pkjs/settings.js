@@ -9,6 +9,7 @@ function rangeSetting(v) {
 
 // Slot defaults: the readouts the watchface always had.
 var DEFAULT_SLOTS = ['steps', 'hr', 'utc', 'wx', 'off', 'off', 'off', 'off', 'off', 'off'];
+var PEOPLE_KEYS = ['PERSON_1', 'PERSON_2', 'PERSON_3', 'PERSON_4'];
 var DISTANCE_UNITS = ['km', 'nm', 'mi'];
 
 function get() {
@@ -33,7 +34,7 @@ function get() {
     rangeNm: rangeSetting(val('RADAR_RANGE')),           // 0 = fit the runways
     sweepMode: parseInt(val('SWEEP_MODE'), 10),
     slots: DEFAULT_SLOTS.map(function(d, i) { return choice('SLOT_' + (i + 1), d); }),
-    people: [choice('PERSON_1', 'auto'), choice('PERSON_2', 'auto')],   // auto, off or an id
+    people: PEOPLE_KEYS.map(function(k) { return choice(k, 'auto'); }),   // auto, off or an id
     showPeople: toggle('SHOW_PEOPLE', true),             // on the radar
     addressLines: toggle('ADDRESS_LINES', true),         // in full, at the bottom
     hideNames: toggle('HIDE_NAMES', false),
@@ -49,7 +50,7 @@ function stored() {
 
 // Clay stores only what was on the page. Puts back the location sharing
 // choices from before, for when that section was hidden.
-var SHARING_KEYS = ['PERSON_1', 'PERSON_2', 'ADDRESS_LINES', 'HIDE_NAMES', 'SHOW_PEOPLE', 'PERSON_SHOWS', 'DISTANCE_UNIT'];
+var SHARING_KEYS = PEOPLE_KEYS.concat(['ADDRESS_LINES', 'HIDE_NAMES', 'SHOW_PEOPLE', 'PERSON_SHOWS', 'DISTANCE_UNIT']);
 function keepSharing(before) {
   var now = stored(), changed = false;
   SHARING_KEYS.forEach(function(k) {

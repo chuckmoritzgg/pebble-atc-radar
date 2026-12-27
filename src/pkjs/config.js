@@ -25,7 +25,7 @@ function keep(options, value, label) {
 }
 
 function missingLabel(choice) {
-  if (choice === 'p1' || choice === 'p2') return 'Person ' + choice.charAt(1) + ' (plugin missing)';
+  if (/^p[1-4]$/.test(choice)) return 'Person ' + choice.charAt(1) + ' (plugin missing)';
   return clean(String(choice).replace(/^x:/, ''));
 }
 
@@ -42,10 +42,9 @@ function complicationsSection(ctx) {
     }) }
   ];
   if (ctx.sharing) {
-    options.push({ label: 'Location sharing', value: [
-      { label: 'Person 1', value: 'p1' },
-      { label: 'Person 2', value: 'p2' }
-    ] });
+    options.push({ label: 'Location sharing', value: [1, 2, 3, 4].map(function(n) {
+      return { label: 'Person ' + n, value: 'p' + n };
+    }) });
   }
   if (ctx.plugins.length) {
     options.push({ label: 'Plugins', value: ctx.plugins.map(function(o) {
@@ -89,35 +88,37 @@ function peopleSection(ctx) {
     type: 'section',
     items: [
       { type: 'heading', defaultValue: 'Location sharing' },
-      { type: 'text', defaultValue: 'Shows two people who share their location with you in Google Maps. Sign in to Google in the Location Sharing plugin first. Automatic takes the first people the plugin finds. New names appear here after the watchface has read them once.' },
+      { type: 'text', defaultValue: 'Shows up to four people who share their location with you in Google Maps. Sign in to Google in the Location Sharing plugin first. Automatic takes the first people the plugin finds. New names appear here after the watchface has read them once.' },
       person(1),
       person(2),
+      person(3),
+      person(4),
       {
         type: 'toggle',
         messageKey: 'ADDRESS_LINES',
         label: 'Show where they are at the bottom',
-        description: 'One line each: the place you named in the Location Sharing plugin, such as Home, or else the address. The radar gets a little smaller to make room.',
+        description: 'One line each: the place you named in the Location Sharing plugin, such as Home, or else the address. Each line makes the radar a little smaller. With three or four lines, Pebble Time 2 has no room for the lower middle complications.',
         defaultValue: true
       },
       {
         type: 'toggle',
         messageKey: 'HIDE_NAMES',
         label: 'Hide their names',
-        description: 'Colours tell them apart: person 1 is purple or pink, person 2 brown or yellow.',
+        description: 'Colours tell them apart: person 1 is purple or pink, 2 brown or orange, 3 teal or cyan, 4 olive or yellow.',
         defaultValue: false
       },
       {
         type: 'toggle',
         messageKey: 'SHOW_PEOPLE',
         label: 'Show them on the radar',
-        description: 'Someone outside the radar range appears as an arrow on the rim, pointing their way.',
+        description: 'Someone outside the radar range appears as an arrow at the edge, pointing their way.',
         defaultValue: true
       },
       {
         type: 'select',
         messageKey: 'PERSON_SHOWS',
         label: 'In a corner, show',
-        description: 'For a corner set to Person 1 or 2. Long street names are cut short there.',
+        description: 'For a corner set to a person. Long street names are cut short there.',
         defaultValue: 'address',
         options: [
           { label: 'Named place, else the street', value: 'address' },
@@ -192,10 +193,10 @@ function build(ctx) {
           type: 'select',
           messageKey: 'CLOCK_FONT',
           label: 'Clock font',
-          defaultValue: '0',
+          defaultValue: '1',
           options: [
-            { label: 'B612 (Airbus cockpit displays)', value: '0' },
-            { label: 'LECO (classic Pebble digits)', value: '1' }
+            { label: 'LECO (classic Pebble digits)', value: '1' },
+            { label: 'B612 (Airbus cockpit displays)', value: '0' }
           ]
         },
         {
@@ -203,7 +204,14 @@ function build(ctx) {
           messageKey: 'HIDE_HANDS',
           label: 'Hide the hour and minute hands',
           description: 'The big digital clock still shows the time.',
-          defaultValue: false
+          defaultValue: true
+        },
+        {
+          type: 'toggle',
+          messageKey: 'HIDE_CIRCLE',
+          label: 'Hide the range circle',
+          description: 'The circle around the radar with its range in NM, or the ring on the full-screen radar.',
+          defaultValue: true
         },
         {
           type: 'toggle',
@@ -231,7 +239,8 @@ function build(ctx) {
           type: 'radiogroup',
           messageKey: 'SWEEP_MODE',
           label: 'Show the sweep',
-          defaultValue: '1',
+          description: 'A wrist flick shows live traffic for 1 minute either way.',
+          defaultValue: '2',
           options: [
             { label: 'Always (uses more battery)', value: '0' },
             { label: 'For 1 minute after a wrist flick, while traffic is live', value: '1' },

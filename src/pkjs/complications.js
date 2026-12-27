@@ -3,11 +3,11 @@
 // A slot setting is one of
 //   off, steps, hr, utc, wx,
 //   alarm                       drawn by the watch itself
-//   p1, p2                      a person from the Location Sharing plugin
+//   p1 to p4                    a person from the Location Sharing plugin
 //   pref:N                      the Nth complication chosen in the Pebble app
 //   x:category/item/property    any other plugin's reading
 // The watch gets a label and a value for the last three kinds, PEOPLE for the
-// scope, and the two address lines at the bottom as slots 10 and 11.
+// scope, and the address lines at the bottom as slots 10 to 13.
 var keys = require('message_keys');
 var airport = require('./airport');
 var messaging = require('./messaging');
@@ -17,6 +17,7 @@ var settings = require('./settings');
 
 var PEOPLE_CACHE_KEY = 'atc-radar-people-v1';   // names for the settings page
 var MAX_LABEL_BYTES = 15, MAX_VALUE_BYTES = 63; // COMP_* sizes in src/c/slots.h
+var PERSON_SLOTS = ['p1', 'p2', 'p3', 'p4'];
 var LINE_SLOT = settings.DEFAULT_SLOTS.length;
 var POSITION_MAX_AGE_MS = 5 * 60 * 1000;
 
@@ -167,8 +168,8 @@ function cachedPeople() {
 
 // Empty lines give their room back to the scope.
 function sendLines(picked, s) {
-  [0, 1].forEach(function(i) {
-    var p = s.addressLines && picked[i];
+  picked.forEach(function(person, i) {
+    var p = s.addressLines && person;
     if (p) sendSlot(LINE_SLOT + i, p.label, people.whereText(p, here, s.distanceUnit), people.roundTime(p.time));
     else sendSlot(LINE_SLOT + i, '', '');
   });
@@ -187,7 +188,7 @@ function renderPeople() {
     });
   }
   s.slots.forEach(function(choice, slot) {
-    var i = ['p1', 'p2'].indexOf(choice);
+    var i = PERSON_SLOTS.indexOf(choice);
     if (i === -1) return;
     var p = picked[i];
     if (p) { sendSlot(slot, p.label, people.valueText(p, here, s.distanceUnit, s.cornerDistance), people.roundTime(p.time)); return; }
@@ -246,7 +247,7 @@ function start() {
   var preferred = [], personInSlot = false;
   s.slots.forEach(function(choice, slot) {
     var reading = parseReading(choice), pref = /^pref:(\d)$/.exec(choice);
-    if (!reading && !pref && choice !== 'p1' && choice !== 'p2') return;
+    if (!reading && !pref && PERSON_SLOTS.indexOf(choice) === -1) return;
     if (!hasPlugins()) { sendSlot(slot, 'Plugins', 'SETUP'); return; }
     if (reading) subs.push(subscribeReading(slot, reading));
     else if (pref) preferred.push({ slot: slot, n: Number(pref[1]) });

@@ -10,29 +10,35 @@
 #define PERSIST_KEY_HIDE_TOWN   15
 #define PERSIST_KEY_FULL_RADAR  16
 #define PERSIST_KEY_LECO_CLOCK  17
+#define PERSIST_KEY_HIDE_CIRCLE 18
 #define PERSIST_KEY_WX_TEMP     20
 #define PERSIST_KEY_WX_COND     21
 #define PERSIST_KEY_WX_CITY     22
 
 static void sanitize(void) {
   int mode = (int)g_state.sweep_mode;   // may hold any stored or sent value
-  if (mode < SWEEP_ALWAYS || mode > SWEEP_NEVER) g_state.sweep_mode = SWEEP_ON_FLICK;
+  if (mode < SWEEP_ALWAYS || mode > SWEEP_NEVER) g_state.sweep_mode = DEFAULT_SWEEP_MODE;
   if (g_state.target_ttl < 2 || g_state.target_ttl > 20) g_state.target_ttl = DEFAULT_TARGET_TTL;
   if (g_state.steps_goal <= 0) g_state.steps_goal = DEFAULT_STEPS_GOAL;
 }
 
+static bool read_bool(uint32_t key, bool fallback) {
+  return persist_exists(key) ? persist_read_bool(key) : fallback;
+}
+
 void settings_load(void) {
-  g_state.sweep_mode = SWEEP_ON_FLICK;
+  g_state.sweep_mode = DEFAULT_SWEEP_MODE;
   g_state.target_ttl = DEFAULT_TARGET_TTL;
   g_state.steps_goal = DEFAULT_STEPS_GOAL;
   if (persist_exists(PERSIST_KEY_SWEEP_MODE)) g_state.sweep_mode = (SweepMode)persist_read_int(PERSIST_KEY_SWEEP_MODE);
   if (persist_exists(PERSIST_KEY_TARGET_TTL)) g_state.target_ttl = persist_read_int(PERSIST_KEY_TARGET_TTL);
   if (persist_exists(PERSIST_KEY_STEPS_GOAL)) g_state.steps_goal = persist_read_int(PERSIST_KEY_STEPS_GOAL);
   g_state.dark_mode  = persist_read_bool(PERSIST_KEY_DARK_MODE);
-  g_state.hide_hands = persist_read_bool(PERSIST_KEY_HIDE_HANDS);
+  g_state.hide_hands = read_bool(PERSIST_KEY_HIDE_HANDS, true);
   g_state.hide_town  = persist_read_bool(PERSIST_KEY_HIDE_TOWN);
   g_state.full_radar = persist_read_bool(PERSIST_KEY_FULL_RADAR);
-  g_state.leco_clock = persist_read_bool(PERSIST_KEY_LECO_CLOCK);
+  g_state.leco_clock = read_bool(PERSIST_KEY_LECO_CLOCK, true);
+  g_state.hide_circle = read_bool(PERSIST_KEY_HIDE_CIRCLE, true);
   sanitize();
 
   snprintf(g_state.conditions, sizeof(g_state.conditions), "WX --");
@@ -72,6 +78,7 @@ bool settings_update_from_dict(DictionaryIterator *iter) {
   if ((t = dict_find(iter, MESSAGE_KEY_HIDE_TOWN)))   { g_state.hide_town  = tuple_int(t) != 0;       settings_changed = true; }
   if ((t = dict_find(iter, MESSAGE_KEY_FULL_RADAR)))  { g_state.full_radar = tuple_int(t) != 0;       settings_changed = true; }
   if ((t = dict_find(iter, MESSAGE_KEY_CLOCK_FONT)))  { g_state.leco_clock = tuple_int(t) == 1;       settings_changed = true; }
+  if ((t = dict_find(iter, MESSAGE_KEY_HIDE_CIRCLE))) { g_state.hide_circle = tuple_int(t) != 0;      settings_changed = true; }
   if (settings_changed) {
     sanitize();
     persist_write_int(PERSIST_KEY_SWEEP_MODE, (int)g_state.sweep_mode);
@@ -82,6 +89,7 @@ bool settings_update_from_dict(DictionaryIterator *iter) {
     persist_write_bool(PERSIST_KEY_HIDE_TOWN, g_state.hide_town);
     persist_write_bool(PERSIST_KEY_FULL_RADAR, g_state.full_radar);
     persist_write_bool(PERSIST_KEY_LECO_CLOCK, g_state.leco_clock);
+    persist_write_bool(PERSIST_KEY_HIDE_CIRCLE, g_state.hide_circle);
     changed = true;
   }
 

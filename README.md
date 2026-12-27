@@ -2,34 +2,34 @@
 
 A Pebble watchface that looks like an approach radar scope. It centres on the
 nearest airport with an ICAO code, draws that airport's runways and the rivers
-around it, and tells the time with two radar blips.
+around it, with live aircraft after a wrist flick.
 
 Platforms: **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).
 
 ## What it shows
 
-- **Big digital clock** at the top, in B612 Bold, the font Airbus designed
-  for cockpit displays (bundled as a custom font, SIL Open Font License),
-  or in LECO, the classic Pebble digits (settings).
+- **Big digital clock** at the top, in LECO, the classic Pebble digits, or in
+  B612 Bold (settings), the font Airbus designed for cockpit displays (bundled
+  as a custom font, SIL Open Font License).
 - **ICAO code** of the nearest large or medium airport, under the clock
   (NO GPS until the phone has a position fix).
 - **Runways** with centre lines, extended centre lines out to 10 NM and designators
   (e.g. 05R / 23L) in small grey type placed so they never overlap, to scale;
   when zoomed out the airport keeps a minimum size.
-- **One range circle**. 5 NM by default; set it to Auto (fits the runways), 10, 20
+- **Range circle** (settings, off by default). The radar reaches 5 NM by
+  default; set it to Auto (fits the runways), 10, 20
   or 40 NM in the settings.
 - **Rivers** near the airport, a smooth rough outline in blue, clipped to the scope.
 - **Neighbouring airports** inside the scope, in grey with their ICAO code.
 - **Hour and minute hands** as radar blips labelled DLH + hour and KLM + minute
-  (can be hidden in the settings).
+  (settings, off by default).
 - **Real aircraft** from live ADS-B data, each with a track vector,
   callsign in large type. A wrist flick makes the traffic live for one
   minute, refreshed every 10 seconds; without a flick nothing is fetched
   (apart from one lookup when the watchface opens), and old targets fade
   from the scope after a few minutes. Traffic on the ground (taxiing or
-  parked aircraft and airport vehicles) is left off. The sweep runs always,
-  never, or while the traffic is live after a wrist flick (the default, to save
-  battery).
+  parked aircraft and airport vehicles) is left off. The sweep runs never
+  (the default), always, or while the traffic is live after a wrist flick.
 - **Full-screen radar** (settings): the map fills the screen behind the clock
   instead of a circle.
 - **Dark mode** (settings): a black scope with light text and lines.
@@ -40,13 +40,14 @@ Platforms: **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).
   the daily goal is reached), heart rate, UTC, weather, a person, one of the
   complications chosen in the Pebble app, or any reading of an installed
   [Pebble plugin](https://developer.repebble.com/guides/plugins/preview/).
-- **Two people who share their location with you**: a diamond on the scope, or
-  an arrow on the rim when they are outside its range. A corner set to a person
-  shows their saved place (e.g. Home), or the street or the distance. Two lines
-  at the bottom show the place or the address in full. Radar markers and
+- **Up to four people who share their location with you**: a diamond on the scope, or
+  an arrow at the edge when they are outside its range. A corner set to a person
+  shows their saved place (e.g. Home), or the street or the distance. A line each
+  at the bottom shows the place or the address in full; every line makes the
+  scope a little smaller. Radar markers and
   address lines can each be turned off, and names hidden. Positions
   older than 45 minutes are dimmed, and leave the scope after a day.
-- Local time and date, battery, Bluetooth and town.
+- Local time, weekday and date, battery, Bluetooth and town.
 
 ## Where the data comes from
 
@@ -85,8 +86,8 @@ Rivers from Natural Earth (public domain). Traffic data from adsb.fi and adsb.lo
 ## Settings
 
 Open the watchface's settings in the Pebble app to choose large or medium
-airports, the radar range, dark mode, the clock font, hiding the hands or the town, what each
-corner shows, the two people, the sweep mode and your daily step goal. (Watchfaces do not get
+airports, the radar range, dark mode, the clock font, hiding the hands, the range circle or the town, what each
+corner shows, the people, the sweep mode and your daily step goal. (Watchfaces do not get
 button presses, so there is no on-watch menu.)
 
 ## Code layout
@@ -109,7 +110,7 @@ button presses, so there is no on-watch menu.)
 | `src/pkjs/geo.js` | Projection, runway extraction, river clipping, byte encoding |
 | `src/pkjs/weather.js` | Weather plugin subscription, Open-Meteo fallback |
 | `src/pkjs/complications.js` | Plugin subscriptions that fill the corners |
-| `src/pkjs/people.js` | Picks the two people; distances, scope positions |
+| `src/pkjs/people.js` | Picks the people; distances, scope positions |
 | `src/pkjs/config.js` | Settings page (Clay) |
 
 The map travels to the watch as compact byte arrays; the format is described
