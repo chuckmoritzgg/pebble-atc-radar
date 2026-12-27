@@ -10,6 +10,8 @@ static const char *MONTH_ABBR[12] = {
   "Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"
 };
 
+static const char *DAY_ABBR[7] = { "Sun","Mon","Tue","Wed","Thu","Fri","Sat" };
+
 // B612 Bold (the Airbus cockpit display font, SIL OFL), digits and colon only.
 static GFont s_clock_font;
 
@@ -32,31 +34,43 @@ static void text(GContext *ctx, const char *s, const char *font, GRect r, GTextA
 // ── Header: clock, ICAO, date ───────────────────────────────────────────────
 #if defined(PBL_ROUND)
 #define CLOCK_RECT  GRect(0, 16, SCR_W, 66)
+#define LECO_DX     0      // moves the clock when it is in LECO, whose digits
+#define LECO_DY     -3     // are wider and sit lower in their box
 #define ICAO_RECT   GRect(20, 64, 104, 28)
 #define ICAO_ALIGN  GTextAlignmentRight
 #define DATE_RECT   GRect(134, 69, 100, 22)
 #define DATE_ALIGN  GTextAlignmentLeft
-#define STATUS_Y    COMPACT(214, 178)     // map / ADS-B status, bottom of the scope
-#define QUIET_Y     COMPACT(232, 194)     // STBY pill, below the scope
+#define STATUS_Y    (g_state.rows ? ROWS_TOP - 31 : 214)     // map / ADS-B status, bottom of the scope
+#define QUIET_Y     (g_state.rows ? ROWS_TOP - 15 : 232)     // STBY pill, below the scope
 #else
 #define CLOCK_RECT  GRect(0, -7, SCR_W, 64)
+#define LECO_DX     6      // clear of the battery and Bluetooth icons
+#define LECO_DY     -6
 #define ICAO_RECT   GRect(4, 41, 96, 28)
 #define ICAO_ALIGN  GTextAlignmentLeft
 #define DATE_RECT   GRect(100, 46, 96, 22)
 #define DATE_ALIGN  GTextAlignmentRight
-#define STATUS_Y    COMPACT(193, 160)
-#define QUIET_Y     COMPACT(210, 177)
+#define STATUS_Y    (g_state.rows ? ROWS_TOP - 34 : 193)
+#define QUIET_Y     (g_state.rows ? ROWS_TOP - 17 : 210)
 #endif
 
+
 void hud_draw_header(GContext *ctx) {
-  char ltime[12], ldate[16];
+  char ltime[12], ldate[20];
   if (clock_is_24h_style()) {
     snprintf(ltime, sizeof(ltime), "%02d:%02d", g_state.now.tm_hour, g_state.now.tm_min);
   } else {
     int h = g_state.now.tm_hour % 12;
     snprintf(ltime, sizeof(ltime), "%d:%02d", h == 0 ? 12 : h, g_state.now.tm_min);
   }
-  draw_text_boxed(ctx, ltime, s_clock_font, CLOCK_RECT, GTextAlignmentCenter, TH_FG);
+  GFont clock_font = s_clock_font;
+  GRect clock_rect = CLOCK_RECT;
+  if (g_state.leco_clock) {
+    clock_font = fonts_get_system_font(FONT_KEY_LECO_60_BOLD_NUMBERS_AM_PM);
+    clock_rect.origin.x += LECO_DX;
+    clock_rect.origin.y += LECO_DY;
+  }
+  draw_text_boxed(ctx, ltime, clock_font, clock_rect, GTextAlignmentCenter, TH_FG);
 
   // ICAO code, or the lookup status until the phone has found an airport.
   // Once there is an airport, a status (e.g. a failed river lookup) shows
@@ -68,15 +82,16 @@ void hud_draw_header(GContext *ctx) {
          GRect(ICAO_RECT.origin.x, ICAO_RECT.origin.y + 6, ICAO_RECT.size.w, 22), ICAO_ALIGN, THEME(GColorCobaltBlue, GColorPictonBlue));
   }
 
-  int m = g_state.now.tm_mon;
+  int m = g_state.now.tm_mon, wd = g_state.now.tm_wday;
   if (m < 0 || m > 11) m = 0;
-  snprintf(ldate, sizeof(ldate), "%d. %s", g_state.now.tm_mday, MONTH_ABBR[m]);
+  if (wd < 0 || wd > 6) wd = 0;
+  snprintf(ldate, sizeof(ldate), "%s %d. %s", DAY_ABBR[wd], g_state.now.tm_mday, MONTH_ABBR[m]);
   text(ctx, ldate, FONT_KEY_GOTHIC_18_BOLD, DATE_RECT, DATE_ALIGN, THEME(GColorDarkGreen, GColorGreen));
 
   // The boxes behind the ICAO code and the date reach into the clock's
   // digits, so the digits go on top once more, without a box.
   graphics_context_set_text_color(ctx, TH_FG);
-  graphics_draw_text(ctx, ltime, s_clock_font, CLOCK_RECT, GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+  graphics_draw_text(ctx, ltime, clock_font, clock_rect, GTextOverflowModeFill, GTextAlignmentCenter, NULL);
 }
 
 // ── Status ──────────────────────────────────────────────────────────────────

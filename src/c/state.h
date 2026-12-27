@@ -8,6 +8,7 @@ typedef enum {
   SWEEP_NEVER    = 2
 } SweepMode;
 
+#define DEFAULT_SWEEP_MODE  SWEEP_NEVER
 #define DEFAULT_TARGET_TTL  7
 #define DEFAULT_STEPS_GOAL  10000
 #define LIVE_WINDOW_SECONDS 60     // traffic stays live this long after a flick
@@ -24,7 +25,9 @@ typedef struct {
   bool      hide_hands;  // no hour and minute blips
   bool      hide_town;
   bool      full_radar;  // the radar fills the screen instead of a circle
-  bool      compact;     // address lines at the bottom, so a smaller scope
+  bool      leco_clock;  // big clock in LECO instead of B612
+  bool      hide_circle; // no range circle
+  int       rows;        // address lines at the bottom, 0..4; the scope makes room
 
   // Live traffic: fetched every LIVE_REFRESH_MS until this time. In
   // SWEEP_ON_FLICK mode the sweep runs until then too.

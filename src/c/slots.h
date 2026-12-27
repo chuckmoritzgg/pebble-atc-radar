@@ -3,7 +3,7 @@
 #include <pebble.h>
 
 #define SLOT_COUNT 10   // four corners, then six extra places
-#define LINE_COUNT 2    // address lines at the bottom; COMP_SLOT 10 and 11
+#define LINE_COUNT 4    // address lines at the bottom; COMP_SLOT 10 to 13
 
 typedef enum {
   SLOT_OFF = 0,
@@ -14,7 +14,9 @@ typedef enum {
   SLOT_PLUGIN,     // label and value sent by the phone (src/pkjs/complications.js)
   SLOT_PERSON_1,   // the same, for a person sharing their location
   SLOT_PERSON_2,
-  SLOT_ALARM       // the next alarm set on the watch
+  SLOT_ALARM,      // the next alarm set on the watch
+  SLOT_PERSON_3,   // after the others, because the numbers are stored
+  SLOT_PERSON_4
 } SlotKind;
 
 void slots_load(void);

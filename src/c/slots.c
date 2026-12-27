@@ -6,7 +6,7 @@
 #include "state.h"
 
 #define PERSIST_KEY_SLOT_KINDS 50
-#define PERSIST_KEY_SLOT_TEXT  51    // 51..62, the last two for the address lines
+#define PERSIST_KEY_SLOT_TEXT  51    // 51..64, the last four for the address lines
 #define LABEL_SIZE 16
 #define VALUE_SIZE 64
 #define TEXT_COUNT (SLOT_COUNT + LINE_COUNT)
@@ -40,12 +40,6 @@ static const SlotPlace PLACES[SLOT_COUNT] = {
   { 156, 46, 138, 151, GTextAlignmentCenter },   // inner right
   { 104, 52,  88, 101, GTextAlignmentCenter },   // top centre
 };
-// Slots 5..7 over the smaller scope, above the address lines
-static const SlotPlace COMPACT_PLACES[3] = {
-  {  56, 46, 176, 190, GTextAlignmentCenter },
-  { 158, 46, 176, 190, GTextAlignmentCenter },
-  { 106, 48, 176, 190, GTextAlignmentCenter },
-};
 #else
 static const SlotPlace PLACES[SLOT_COUNT] = {
   {   2, 60,  67,  81, GTextAlignmentLeft  },    // top left, below the ICAO code
@@ -57,7 +51,7 @@ static const SlotPlace PLACES[SLOT_COUNT] = {
   {  72, 56, 186, 202, GTextAlignmentCenter },   // bottom centre
   {   2, 56, 145, 159, GTextAlignmentLeft  },    // lower middle left
   { 142, 56, 145, 159, GTextAlignmentRight },    // lower middle right
-  {  72, 56,  46,  59, GTextAlignmentCenter },   // top centre
+  {  72, 56,  60,  73, GTextAlignmentCenter },   // top centre, below the date
 };
 #endif
 
@@ -70,27 +64,41 @@ static SlotKind kind_from_text(const char *s) {
   if (!strcmp(s, "alarm")) return SLOT_ALARM;
   if (!strcmp(s, "p1"))    return SLOT_PERSON_1;
   if (!strcmp(s, "p2"))    return SLOT_PERSON_2;
+  if (!strcmp(s, "p3"))    return SLOT_PERSON_3;
+  if (!strcmp(s, "p4"))    return SLOT_PERSON_4;
   return SLOT_PLUGIN;
 }
 
-// Slots whose text comes from the phone
-static bool has_text(int kind) { return kind >= SLOT_PLUGIN && kind <= SLOT_PERSON_2; }
+// 0 to 3 for a person, else -1
+static int person_of(int kind) {
+  switch (kind) {
+    case SLOT_PERSON_1: return 0;
+    case SLOT_PERSON_2: return 1;
+    case SLOT_PERSON_3: return 2;
+    case SLOT_PERSON_4: return 3;
+    default:            return -1;
+  }
+}
 
-static void update_compact(void) {
-  g_state.compact = s_text[SLOT_COUNT].value[0] || s_text[SLOT_COUNT + 1].value[0];
+// Slots whose text comes from the phone
+static bool has_text(int kind) { return kind == SLOT_PLUGIN || person_of(kind) >= 0; }
+
+static void update_rows(void) {
+  g_state.rows = 0;
+  for (int i = 0; i < LINE_COUNT; i++) if (s_text[SLOT_COUNT + i].value[0]) g_state.rows++;
 }
 
 void slots_load(void) {
   uint8_t kinds[SLOT_COUNT];
   int n = persist_read_data(PERSIST_KEY_SLOT_KINDS, kinds, sizeof(kinds));
-  for (int i = 0; i < n && i < SLOT_COUNT; i++) if (kinds[i] <= SLOT_ALARM) s_kind[i] = kinds[i];
+  for (int i = 0; i < n && i < SLOT_COUNT; i++) if (kinds[i] <= SLOT_PERSON_4) s_kind[i] = kinds[i];
   for (int i = 0; i < TEXT_COUNT; i++) {
     if (persist_read_data(PERSIST_KEY_SLOT_TEXT + i, &s_text[i], sizeof(SlotText)) != (int)sizeof(SlotText))
       memset(&s_text[i], 0, sizeof(SlotText));
     s_text[i].label[LABEL_SIZE - 1] = '\0';
     s_text[i].value[VALUE_SIZE - 1] = '\0';
   }
-  update_compact();
+  update_rows();
 }
 
 void slots_save(void) {
@@ -130,7 +138,7 @@ bool slots_update_from_dict(DictionaryIterator *iter) {
       copy_text(s_text[slot].value, VALUE_SIZE, dict_find(iter, MESSAGE_KEY_COMP_VALUE));
       Tuple *when = dict_find(iter, MESSAGE_KEY_COMP_TIME);
       s_text[slot].time = when ? when->value->uint32 : 0;
-      update_compact();
+      update_rows();
       changed = true;
     }
   }
@@ -244,16 +252,40 @@ static void draw_wx(GContext *ctx, const SlotPlace *p) {
   draw_line_fit(ctx, p, g_state.conditions, true, p->value_y, TH_FG);
 }
 
+// Pebble Time 2 has no room for the lower middle places above three or more
+// address lines.
+static bool no_room(int i) {
+#if defined(PBL_ROUND)
+  return false;
+#else
+  return (i == 7 || i == 8) && g_state.rows > 2;
+#endif
+}
+
 static SlotPlace place_of(int i) {
   SlotPlace p = PLACES[i];
-  if (!g_state.compact) return p;
+  if (!g_state.rows) return p;
+  // Everything moves up to make room for the address lines.
 #if defined(PBL_ROUND)
-  if (i >= 4 && i <= 6) p = COMPACT_PLACES[i - 4];
+  int bottom = ROWS_TOP - 33;
+  if (i >= 4 && i <= 6) {
+    p.x += i == 4 ? 4 : (i == 6 ? 2 : 0);
+    p.w = i == 6 ? 48 : 46;
+    p.label_y = bottom;
+    p.value_y = bottom + 14;
+  } else if (i == 7 || i == 8) {
+    int y = bottom - 38 < p.label_y ? bottom - 38 : p.label_y;
+    p.value_y += y - p.label_y;
+    p.label_y = y;
+  } else if (i <= 1 && g_state.rows == MAX_ROWS) {
+    p.label_y -= 12;
+    p.value_y -= 12;
+  }
 #else
-  // Everything moves up to make room for the address lines
-  if (p.label_y > 180)      { p.label_y -= 27; p.value_y -= 27; }
-  else if (p.label_y > 140) { p.label_y = 128; p.value_y = 141; }
-  else if (p.label_y > 100) { p.label_y = 97;  p.value_y = 110; }
+  int up = ROW_H * g_state.rows - 5;
+  if (p.label_y > 180)      { p.label_y -= up; p.value_y -= up; }
+  else if (p.label_y > 140) { p.label_y = BY_ROWS(145, 138, 128, 0, 0); p.value_y = p.label_y + 13; }
+  else if (p.label_y > 100) { p.label_y = BY_ROWS(104, 101, 97, 97, 96); p.value_y = p.label_y + 13; }
 #endif
   return p;
 }
@@ -285,8 +317,8 @@ static SlotPlace widened(int slot, const char *text) {
 
 static void draw_text_slot(GContext *ctx, int slot, const SlotText *t, SlotKind kind) {
   // With names hidden, the person's colour tells them apart.
-  bool person = kind != SLOT_PLUGIN;
-  GColor label_col = person ? people_color(kind - SLOT_PERSON_1) : THEME(GColorDarkGreen, GColorGreen);
+  bool person = person_of(kind) >= 0;
+  GColor label_col = person ? people_color(person_of(kind)) : THEME(GColorDarkGreen, GColorGreen);
   bool old = person && t->time && people_is_old(t->time);
   SlotPlace place = widened(slot, t->value);
   const SlotPlace *p = &place;
@@ -294,24 +326,27 @@ static void draw_text_slot(GContext *ctx, int slot, const SlotText *t, SlotKind 
   draw_line_fit(ctx, p, t->value[0] ? t->value : "--", true, p->value_y, old ? TH_DIM : (t->label[0] ? TH_FG : label_col));
 }
 
-// The two people in full: name, then place or address. One person alone gets
-// the upper line, which is the wider one on the round watch.
-static void draw_address_lines(GContext *ctx) {
+// The place for address line row (0 is the top one)
+static SlotPlace line_place(int row) {
+  int y = ROWS_TOP + row * ROW_H;
+  SlotPlace p = { 3, 194, y, y, GTextAlignmentLeft };
 #if defined(PBL_ROUND)
-  static const SlotPlace LINES[LINE_COUNT] = {
-    { 45, 170, 209, 209, GTextAlignmentLeft }, { 64, 132, 225, 225, GTextAlignmentLeft }
-  };
-#else
-  static const SlotPlace LINES[LINE_COUNT] = {
-    { 3, 194, 194, 194, GTextAlignmentLeft }, { 3, 194, 210, 210, GTextAlignmentLeft }
-  };
+  int dy = y + 14 - SCR_H / 2;
+  int half = isqrt32((SCR_W / 2) * (SCR_W / 2) - dy * dy) - 5;     // to the round edge
+  p.x = SCR_W / 2 - half;
+  p.w = 2 * half;
 #endif
+  return p;
+}
+
+// The people in full, a line each: name, then place or address.
+static void draw_address_lines(GContext *ctx) {
   GFont bold = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
   int row = 0;
   for (int i = 0; i < LINE_COUNT; i++) {
     const SlotText *t = &s_text[SLOT_COUNT + i];
     if (!t->value[0]) continue;
-    SlotPlace name = LINES[row++];
+    SlotPlace name = line_place(row++);
     int full = name.w, nw = text_width(t->label, bold), vw = text_width(t->value, bold);
     if (nw + 5 + vw > full && nw > full / 3) nw = full / 3;       // a long address goes first
 #if defined(PBL_ROUND)
@@ -334,8 +369,9 @@ int slots_bottom_centre_top(void) {
 }
 
 void slots_draw(GContext *ctx) {
-  if (g_state.compact) draw_address_lines(ctx);
+  if (g_state.rows) draw_address_lines(ctx);
   for (int i = 0; i < SLOT_COUNT; i++) {
+    if (no_room(i)) continue;
     SlotPlace place = place_of(i);
     const SlotPlace *p = &place;
     switch (s_kind[i]) {
@@ -351,6 +387,7 @@ void slots_draw(GContext *ctx) {
 
   if (g_state.hide_town) return;
 #if defined(PBL_ROUND)
+  if (g_state.rows == MAX_ROWS) return;      // the address lines take its place
   draw_text_boxed(ctx, g_state.city, fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD), GRect(196, 176, 54, 18),
                   GTextAlignmentCenter, THEME(GColorDarkGreen, GColorGreen));
 #else

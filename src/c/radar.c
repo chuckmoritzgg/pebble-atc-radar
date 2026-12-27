@@ -52,6 +52,7 @@ bool radar_update_traffic(DictionaryIterator *iter) {
 // One range circle: the rim, or on a full-screen radar, which has no rim, a
 // ring at about half the range.
 static void draw_rings(GContext *ctx) {
+  if (g_state.hide_circle) return;
   int range = map_range_nm();
   char lbl[16];
   graphics_context_set_text_color(ctx, TH_DIM);

@@ -1,7 +1,7 @@
 // people.c
 //
 // Wire format of PEOPLE (little endian): count, then per person
-//   index (0 or 1), x y (int16, tens of metres from the airport, x east,
+//   index (0 to 3), x y (int16, tens of metres from the airport, x east,
 //   y north), time of the position (uint32, epoch seconds, 0 if unknown),
 //   name (10 bytes UTF-8, NUL padded)
 #include "people.h"
@@ -11,7 +11,7 @@
 #include "state.h"
 
 #define PERSIST_KEY_PEOPLE 70
-#define MAX_PEOPLE   2
+#define MAX_PEOPLE   4
 #define NAME_LEN     10
 #define PERSON_REC   (9 + NAME_LEN)
 #define PEOPLE_BLOB  (1 + MAX_PEOPLE * PERSON_REC)
@@ -22,7 +22,12 @@ static uint8_t s_blob[PEOPLE_BLOB];
 static int     s_len = 0;
 
 GColor people_color(int index) {
-  return index == 0 ? THEME(GColorPurple, GColorShockingPink) : THEME(GColorWindsorTan, GColorChromeYellow);
+  switch (index) {
+    case 0:  return THEME(GColorPurple, GColorShockingPink);
+    case 1:  return THEME(GColorWindsorTan, GColorChromeYellow);
+    case 2:  return THEME(GColorMidnightGreen, GColorCyan);
+    default: return THEME(GColorArmyGreen, GColorIcterine);
+  }
 }
 
 static bool older_than(uint32_t t, int seconds) {
@@ -49,6 +54,25 @@ bool people_update_from_dict(DictionaryIterator *iter) {
   return true;
 }
 
+// Boxes of the diamonds and the names drawn so far, so that people close
+// together stay readable.
+static GRect s_taken[2 * MAX_PEOPLE];
+static int   s_taken_n;
+
+static void take(GRect box) {
+  if (s_taken_n < 2 * MAX_PEOPLE) s_taken[s_taken_n++] = box;
+}
+
+static bool name_spot_free(GRect a) {
+  if (a.origin.x < 2 || a.origin.x + a.size.w > SCR_W - 2) return false;
+  for (int i = 0; i < s_taken_n; i++) {
+    GRect b = s_taken[i];
+    if (a.origin.x < b.origin.x + b.size.w && b.origin.x < a.origin.x + a.size.w &&
+        a.origin.y < b.origin.y + 13 && b.origin.y < a.origin.y + 13) return false;
+  }
+  return true;
+}
+
 // at: a diamond, or with rim > 0 (px from the centre) an arrow in direction (ux, uy).
 static void draw_name(GContext *ctx, const char *name, GPoint at, float rim, float ux, float uy, GColor col) {
   if (!name[0]) return;      // names are hidden in the settings
@@ -62,7 +86,16 @@ static void draw_name(GContext *ctx, const char *name, GPoint at, float rim, flo
     x = CX + (int)(ux * (rim - in)) - w / 2;
     y = CY + (int)(uy * (rim - in)) - 10;
   }
-  draw_text_boxed(ctx, name, font, GRect(x, y, w, 18), GTextAlignmentLeft, col);
+  // First choice, the diamond's other side, then a line or two up or down.
+  int other = rim > 0 ? x : (at.x > CX ? at.x + 9 : at.x - 9 - w);
+  const GRect spots[] = {
+    GRect(x, y, w, 18), GRect(other, y, w, 18), GRect(x, y - 13, w, 18), GRect(x, y + 13, w, 18),
+    GRect(x, y - 26, w, 18), GRect(x, y + 26, w, 18), GRect(other, y - 13, w, 18), GRect(other, y + 13, w, 18)
+  };
+  GRect box = spots[0];
+  for (unsigned i = 0; i < ARRAY_LENGTH(spots); i++) if (name_spot_free(spots[i])) { box = spots[i]; break; }
+  take(box);
+  draw_text_boxed(ctx, name, font, box, GTextAlignmentLeft, col);
 }
 
 // A diamond on the scope, on a halo so it stands out from aircraft squares.
@@ -86,10 +119,10 @@ static void draw_diamond(GContext *ctx, GPoint p, GColor col) {
 static float rim_distance(float ux, float uy) {
   if (!g_state.full_radar) return RADAR_R_MAX;
 #if defined(PBL_ROUND)
-  const float side = 112, top = 92, bottom = COMPACT(250, 206);
+  const float side = 112, top = 92, bottom = g_state.rows ? ROWS_TOP - 3 : 250;
   float t = 116;
 #else
-  const float side = 96, top = 66, bottom = COMPACT(224, 192);
+  const float side = 96, top = 66, bottom = g_state.rows ? ROWS_TOP - 2 : 224;
   float t = 1000;
 #endif
   float ax = ux < 0 ? -ux : ux;
@@ -112,14 +145,14 @@ static void draw_rim_arrow(GContext *ctx, float rim, float ux, float uy, GColor 
   graphics_context_set_stroke_width(ctx, 1);
 }
 
-void people_draw(GContext *ctx) {
-  if (s_len < 1 || !map_has_airport()) return;
+// The diamonds and arrows, or the names beside them.
+static void draw_people(GContext *ctx, bool names) {
   int n = s_blob[0];
   for (int i = 0; i < n && 1 + (i + 1) * PERSON_REC <= s_len; i++) {
     const uint8_t *r = s_blob + 1 + i * PERSON_REC;
     uint32_t t = (uint32_t)r[5] | ((uint32_t)r[6] << 8) | ((uint32_t)r[7] << 16) | ((uint32_t)r[8] << 24);
     if (t && older_than(t, GONE_S)) continue;
-    GColor col = t && people_is_old(t) ? TH_DIM : people_color(r[0] ? 1 : 0);
+    GColor col = t && people_is_old(t) ? TH_DIM : people_color(r[0]);
     char name[NAME_LEN + 1];
     memcpy(name, r + 9, NAME_LEN);
     name[NAME_LEN] = '\0';
@@ -141,11 +174,23 @@ void people_draw(GContext *ctx) {
     float rim = rim_distance(ux, uy);
     if (len <= rim - 6) {
       GPoint at = GPoint(CX + (int)dx, CY + (int)dy);
-      draw_diamond(ctx, at, col);
-      draw_name(ctx, name, at, 0, 0, 0, col);
+      if (names) {
+        draw_name(ctx, name, at, 0, 0, 0, col);
+      } else {
+        draw_diamond(ctx, at, col);
+        take(GRect(at.x - 7, at.y - 10, 15, 18));
+      }
+    } else if (names) {
+      draw_name(ctx, name, GPoint(0, 0), rim, ux, uy, col);
     } else {
       draw_rim_arrow(ctx, rim, ux, uy, col);
-      draw_name(ctx, name, GPoint(0, 0), rim, ux, uy, col);
     }
   }
+}
+
+void people_draw(GContext *ctx) {
+  if (s_len < 1 || !map_has_airport()) return;
+  s_taken_n = 0;
+  draw_people(ctx, false);
+  draw_people(ctx, true);
 }

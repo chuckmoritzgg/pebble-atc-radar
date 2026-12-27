@@ -113,6 +113,21 @@ test('two people in slots and on the scope, without repeats', function() {
   assert.deepStrictEqual(comp.cachedPeople()[0], { id: '1', name: 'Anna Example' });
 });
 
+test('four people: a line each, and only for those there are', function() {
+  function who(n) { return person(String(n), 'P' + n + ' Example', 51.2 + n / 100, 6.9, { place: 'Place ' + n }); }
+  reset({ SLOT_5: 'p4' });
+  comp.start();
+  open('people')[0].onData({ instances: [who(1)] });
+  assert.deepStrictEqual([10, 11, 12, 13].map(function(n) { return slot(n).pop(); }), ['P1|Place 1', '|', '|', '|']);
+  assert.strictEqual(slot(4).pop(), 'Person 4|--');
+  open('people')[0].onData({ instances: [1, 2, 3, 4, 5].map(who) });
+  assert.deepStrictEqual([10, 11, 12, 13].map(function(n) { return slot(n).pop(); }),
+                         ['P1|Place 1', 'P2|Place 2', 'P3|Place 3', 'P4|Place 4']);
+  assert.strictEqual(slot(4).pop(), 'P4|Place 4');
+  var rec = messages.filter(function(m) { return m[KEYS.PEOPLE]; }).pop()[KEYS.PEOPLE];
+  assert.deepStrictEqual([rec[0], rec.length, rec[1 + 3 * 19]], [4, 77, 3]);
+});
+
 test('address: named place first, then street and town', function() {
   var p = { place: '', address: 'Example Str. 12, 40212 Düsseldorf, Germany', lat: 51.2, lon: 6.9 };
   assert.strictEqual(people.whereText(p, null, 'km'), 'Example Str. 12, Düsseldorf');
